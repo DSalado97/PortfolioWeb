@@ -1,0 +1,2972 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Billar</title>
+  <meta name="description" content="Billar, de Daniel Salado. Versión para jugar sin conexión.">
+  <style>
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background-color: #13201a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+
+/* De aquí a «FIN JUEGO BILLAR» se copia en la versión descargable (npm run empaquetar:billar). */
+
+.billar-game {
+  --billar-ink: #f4ecd8;
+  --billar-ink-soft: #c9c0a8;
+  --billar-glass: rgba(14, 24, 19, 0.72);
+  --billar-paper: rgba(18, 30, 24, 0.95);
+  --billar-line: rgba(244, 236, 216, 0.18);
+  --billar-accent: #e2b65a;
+  --billar-accent-dark: #1d1608;
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 62vh, 720px);
+  height: clamp(320px, 62svh, 720px);
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: #13201a;
+  color: var(--billar-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.billar-game:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+}
+
+.billar-game [hidden] {
+  display: none !important;
+}
+
+.billar-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Solo se captura el gesto mientras se juega: en el menú la página se desplaza normal. */
+.billar-game[data-state="playing"] .billar-canvas {
+  touch-action: none;
+}
+
+.billar-hud {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  max-width: calc(100% - 190px);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background-color: var(--billar-glass);
+  font-size: 13px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.billar-game[data-state="menu"] .billar-hud,
+.billar-game[data-state="ended"] .billar-hud {
+  display: none;
+}
+
+.billar-hud dt {
+  font-weight: 400;
+  color: var(--billar-ink-soft);
+}
+
+.billar-hud dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.billar-game.is-cpu-turn #billar-hud-cpu dd,
+.billar-game:not(.is-cpu-turn) #billar-hud-you dd {
+  color: var(--billar-accent);
+}
+
+.billar-buttons {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+}
+
+.billar-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--billar-glass);
+  color: var(--billar-ink);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.billar-icon-button:hover {
+  background-color: rgba(40, 60, 48, 0.95);
+}
+
+.billar-icon-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.billar-game .billar-icon-compress,
+.billar-game .billar-icon-muted,
+.billar-game.is-fullscreen .billar-icon-expand,
+.billar-game.is-muted .billar-icon-sound {
+  display: none;
+}
+
+.billar-game.is-fullscreen .billar-icon-compress,
+.billar-game.is-muted .billar-icon-muted {
+  display: block;
+}
+
+.billar-toast {
+  position: absolute;
+  z-index: 4;
+  bottom: 18px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 20px;
+  border-radius: 12px;
+  background-color: rgba(8, 14, 11, 0.9);
+  color: var(--billar-ink);
+  font-size: 16px;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 10px);
+  transition: opacity 0.3s, transform 0.3s, visibility 0s linear 0.3s;
+  pointer-events: none;
+}
+
+.billar-toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+
+.billar-panel {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(10, 18, 14, 0.42);
+}
+
+.billar-panel-box {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 26px 28px 28px;
+  border: 1px solid var(--billar-line);
+  border-radius: 24px;
+  background-color: var(--billar-paper);
+  text-align: center;
+}
+
+.billar-panel-title {
+  margin: 0 0 8px;
+  font-family: var(--heading-font, sans-serif);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.billar-panel-text {
+  margin: 0 0 18px;
+  color: var(--billar-ink-soft);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.billar-options {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.billar-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.billar-choice legend {
+  float: none;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--billar-ink-soft);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.billar-choice label {
+  position: relative;
+  cursor: pointer;
+}
+
+.billar-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.billar-choice span {
+  display: block;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 2px solid var(--billar-line);
+  border-radius: 50px;
+  font-weight: 700;
+  line-height: 20px;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.billar-choice label:hover span {
+  border-color: var(--billar-accent);
+}
+
+.billar-choice input:checked + span {
+  border-color: var(--billar-accent);
+  background-color: var(--billar-accent);
+  color: var(--billar-accent-dark);
+}
+
+.billar-choice input:focus-visible + span {
+  outline: 3px solid var(--billar-ink);
+  outline-offset: 3px;
+}
+
+.billar-panel-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  margin: 0 0 22px;
+}
+
+.billar-panel-stats dt {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--billar-ink-soft);
+}
+
+.billar-panel-stats dd {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.billar-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.billar-button {
+  min-height: 46px;
+  padding: 10px 28px;
+  border: 2px solid var(--billar-accent);
+  border-radius: 50px;
+  background-color: var(--billar-accent);
+  color: var(--billar-accent-dark);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.billar-button:hover {
+  background-color: #f0ca78;
+}
+
+.billar-button-secondary {
+  background-color: transparent;
+  color: var(--billar-accent);
+}
+
+.billar-button-secondary:hover {
+  background-color: rgba(226, 182, 90, 0.14);
+}
+
+.billar-game button:focus-visible {
+  outline: 3px solid var(--billar-ink);
+  outline-offset: 3px;
+}
+
+/* El lienzo recibe el foco al jugar; el marco va por dentro para que no se recorte. */
+.billar-game .billar-canvas:focus-visible {
+  outline: 2px solid rgba(244, 236, 216, 0.4);
+  outline-offset: -2px;
+}
+
+@media (max-width: 575px) {
+  .billar-hud {
+    gap: 2px 12px;
+    max-width: calc(100% - 84px);
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .billar-hud dd {
+    font-size: 14px;
+  }
+
+  /* En pantallas estrechas los grupos se ven en la bandeja de bolas bajo la mesa. */
+  #billar-hud-you,
+  #billar-hud-cpu {
+    display: none;
+  }
+
+  .billar-buttons {
+    flex-direction: column;
+  }
+
+  .billar-toast {
+    font-size: 14px;
+  }
+
+  .billar-panel-box {
+    padding: 20px 18px 22px;
+  }
+
+  .billar-panel-title {
+    font-size: 26px;
+  }
+
+  .billar-panel-stats {
+    gap: 10px 18px;
+  }
+}
+
+.billar-game {
+  height: 100vh;
+  height: 100svh;
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+  </style>
+</head>
+
+<body>
+  <div id="billar-game" class="billar-game" data-state="menu">
+          <canvas id="billar-canvas" class="billar-canvas" tabindex="0" role="img"
+            aria-label="Mesa de billar. Pulsa en la bola blanca y arrastra hacia atrás para tirar, o usa las flechas y la barra espaciadora.">
+            Tu navegador no puede mostrar el juego.
+          </canvas>
+
+          <dl class="billar-hud">
+            <div id="billar-hud-turn"><dt>Turno</dt><dd id="billar-turn">Tú</dd></div>
+            <div><dt>Tiros</dt><dd id="billar-shots">0</dd></div>
+            <div><dt>Tiempo</dt><dd id="billar-time">0:00</dd></div>
+            <div id="billar-hud-left"><dt>Quedan</dt><dd id="billar-left">14</dd></div>
+            <div id="billar-hud-you"><dt>Tú</dt><dd id="billar-you">Mesa abierta</dd></div>
+            <div id="billar-hud-cpu"><dt>CPU</dt><dd id="billar-cpu">Mesa abierta</dd></div>
+          </dl>
+
+          <div class="billar-buttons">
+            <button type="button" id="billar-pause" class="billar-icon-button" aria-label="Pausar" title="Pausar (Esc)" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+            </button>
+            <button type="button" id="billar-sound" class="billar-icon-button" aria-label="Silenciar" title="Silenciar (M)">
+              <svg class="billar-icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.2a8.2 8.2 0 0 1 0 11.6"/></svg>
+              <svg class="billar-icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <button type="button" id="billar-fullscreen" class="billar-icon-button" aria-label="Pantalla completa" title="Pantalla completa">
+              <svg class="billar-icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              <svg class="billar-icon-compress" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+            </button>
+          </div>
+
+          <div id="billar-toast" class="billar-toast" role="status" aria-live="polite"></div>
+
+          <div id="billar-panel" class="billar-panel" role="dialog" aria-labelledby="billar-panel-title" aria-describedby="billar-panel-text">
+            <div class="billar-panel-box">
+              <p id="billar-panel-title" class="billar-panel-title">Billar</p>
+              <p id="billar-panel-text" class="billar-panel-text">Mete todas las bolas y, al final, la negra.</p>
+              <dl id="billar-panel-stats" class="billar-panel-stats" hidden></dl>
+              <div id="billar-options" class="billar-options">
+                <fieldset class="billar-choice">
+                  <legend>Modo</legend>
+                  <label><input type="radio" name="billar-mode" value="solo" checked><span>Solo</span></label>
+                  <label><input type="radio" name="billar-mode" value="cpu"><span>Contra la CPU</span></label>
+                </fieldset>
+                <fieldset id="billar-levels" class="billar-choice" hidden>
+                  <legend>Dificultad</legend>
+                  <label><input type="radio" name="billar-level" value="facil"><span>Fácil</span></label>
+                  <label><input type="radio" name="billar-level" value="normal" checked><span>Normal</span></label>
+                  <label><input type="radio" name="billar-level" value="dificil"><span>Difícil</span></label>
+                </fieldset>
+              </div>
+              <div class="billar-panel-actions">
+                <button type="button" id="billar-primary" class="billar-button">Jugar</button>
+                <button type="button" id="billar-restart" class="billar-button billar-button-secondary" hidden>Reiniciar</button>
+                <button type="button" id="billar-menu" class="billar-button billar-button-secondary" hidden>Cambiar modo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+  <script>
+/**
+ * Billar: simulación del juego (sin DOM ni canvas).
+ *
+ * Mesa de 7 pies con medidas reales en milímetros, física con paso fijo,
+ * reglas de bola 8 (modo Solo y contra la CPU) y la inteligencia de la CPU.
+ * Este archivo funciona en el navegador (window.BillarCore) y en Node
+ * (require), lo que permite simular partidas sin pantalla.
+ */
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.BillarCore = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const STEP = 1 / 240;
+  const TAU = Math.PI * 2;
+
+  // Zona de juego (dentro de las bandas) en milímetros.
+  const TABLE = {
+    width: 1980,
+    height: 990,
+    ballRadius: 28.5,
+    // Banda de goma y madera alrededor de la zona de juego (solo para dibujar).
+    cushion: 40,
+    rail: 115,
+    // Apertura de las troneras medida desde la esquina, mitad de la central y fondo de las mandíbulas.
+    cornerMouth: 78,
+    sideMouth: 60,
+    jaw: 45
+  };
+  TABLE.headX = TABLE.width / 4;
+  TABLE.footX = TABLE.width * 3 / 4;
+
+  const PHYSICS = {
+    ballRestitution: 0.95,
+    cushionRestitution: 0.78,
+    cushionGrip: 0.96,
+    // Deslizamiento (bola sin rodar), rodadura y rozamiento proporcional a la velocidad.
+    slideFriction: 1960,
+    rollFriction: 160,
+    drag: 0.35,
+    stopSpeed: 6,
+    minSpeed: 120,
+    maxSpeed: 6500,
+    // Ninguna bola avanza más de esto por subpaso: así no atraviesa a otra ni una banda.
+    maxMove: TABLE.ballRadius * 0.4,
+    fallTime: 0.28,
+    maxShotTime: 60
+  };
+
+  // Distancia de arrastre (en mm de mesa) que da la fuerza máxima.
+  const PULL_MAX = 400;
+
+  const LEVELS = {
+    facil: { name: 'Fácil', aimError: 1.8, powerError: 0.14, sims: 0, powers: [1], positional: false, think: 1.0, sloppy: 0.35 },
+    normal: { name: 'Normal', aimError: 0.7, powerError: 0.06, sims: 6, powers: [1, 1.3], positional: false, think: 0.9, sloppy: 0 },
+    dificil: { name: 'Difícil', aimError: 0.2, powerError: 0.03, sims: 12, powers: [1, 1.3, 0.85], positional: true, think: 0.8, sloppy: 0 }
+  };
+
+  const BLACK = 8;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  // Generador pseudoaleatorio con semilla (mulberry32).
+  function createRandom(seed) {
+    let state = seed >>> 0;
+    return function random() {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Aproximación a una normal (media 0, desviación ~1).
+  function gaussian(random) {
+    return (random() + random() + random() + random() - 2) * 1.73;
+  }
+
+  const groupOf = id => (id >= 1 && id <= 7 ? 'lisas' : id >= 9 && id <= 15 ? 'rayadas' : null);
+
+  /* --- Geometría de la mesa --- */
+
+  const { width: W, height: H, ballRadius: R, cornerMouth: C, sideMouth: M, jaw: J } = TABLE;
+
+  // Troneras: centro y radio de captura; «aim» es el punto al que apunta la CPU.
+  const POCKETS = [
+    { x: -12, y: -12, r: 48, aimX: 22, aimY: 22, side: false },
+    { x: W / 2, y: -22, r: 44, aimX: W / 2, aimY: -5, side: true },
+    { x: W + 12, y: -12, r: 48, aimX: W - 22, aimY: 22, side: false },
+    { x: -12, y: H + 12, r: 48, aimX: 22, aimY: H - 22, side: false },
+    { x: W / 2, y: H + 22, r: 44, aimX: W / 2, aimY: H + 5, side: true },
+    { x: W + 12, y: H + 12, r: 48, aimX: W - 22, aimY: H - 22, side: false }
+  ];
+
+  // Bandas (nariz de la goma) y mandíbulas de las troneras como segmentos.
+  const SEGMENTS = [
+    [C, 0, W / 2 - M, 0], [W / 2 + M, 0, W - C, 0],
+    [C, H, W / 2 - M, H], [W / 2 + M, H, W - C, H],
+    [0, C, 0, H - C], [W, C, W, H - C],
+    [C, 0, C - J, -J], [0, C, -J, C - J],
+    [W - C, 0, W - C + J, -J], [W, C, W + J, C - J],
+    [C, H, C - J, H + J], [0, H - C, -J, H - C + J],
+    [W - C, H, W - C + J, H + J], [W, H - C, W + J, H - C + J],
+    [W / 2 - M, 0, W / 2 - M, -J], [W / 2 + M, 0, W / 2 + M, -J],
+    [W / 2 - M, H, W / 2 - M, H + J], [W / 2 + M, H, W / 2 + M, H + J]
+  ].map(([ax, ay, bx, by]) => {
+    const length = Math.hypot(bx - ax, by - ay);
+    return { ax, ay, bx, by, tx: (bx - ax) / length, ty: (by - ay) / length, length };
+  });
+
+  function createBall(id, x, y) {
+    return { id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, state: 'table', fall: 0, pocket: -1 };
+  }
+
+  // Triángulo de 15 con la negra en el centro y una lisa y una rayada en las esquinas de atrás.
+  function rackBalls(random) {
+    const gap = 0.15;
+    const dx = (2 * R + gap) * Math.sqrt(3) / 2;
+    const dy = 2 * R + gap;
+    const slots = [];
+    for (let row = 0; row < 5; row++) {
+      for (let j = 0; j <= row; j++) {
+        slots.push({ x: TABLE.footX + row * dx, y: H / 2 + (j - row / 2) * dy });
+      }
+    }
+    const shuffle = list => {
+      for (let i = list.length - 1; i > 0; i--) {
+        const k = Math.floor(random() * (i + 1));
+        [list[i], list[k]] = [list[k], list[i]];
+      }
+      return list;
+    };
+    const solids = shuffle([1, 2, 3, 4, 5, 6, 7]);
+    const stripes = shuffle([9, 10, 11, 12, 13, 14, 15]);
+    const corners = random() < 0.5 ? [solids.pop(), stripes.pop()] : [stripes.pop(), solids.pop()];
+    const rest = shuffle(solids.concat(stripes));
+    const order = [];
+    slots.forEach((slot, index) => {
+      if (index === 4) order.push(BLACK);
+      else if (index === 10) order.push(corners[0]);
+      else if (index === 14) order.push(corners[1]);
+      else order.push(rest.pop());
+    });
+    const balls = [createBall(0, TABLE.headX, H / 2)];
+    slots.forEach((slot, index) => {
+      balls.push(createBall(order[index], slot.x + (random() - 0.5) * 0.1, slot.y + (random() - 0.5) * 0.1));
+    });
+    balls.sort((a, b) => a.id - b.id);
+    return balls;
+  }
+
+  function cloneBalls(balls) {
+    return balls.map(ball => ({ ...ball }));
+  }
+
+  /* --- Física --- */
+
+  // Rozamiento con el paño: la bola golpeada desliza hasta rodar (5/7 de su velocidad) y luego frena.
+  function applyFriction(ball, h) {
+    let slipX = ball.vx - ball.wx;
+    let slipY = ball.vy - ball.wy;
+    const slip = Math.hypot(slipX, slipY);
+    if (slip > 1e-6) {
+      const change = PHYSICS.slideFriction * h;
+      if (slip <= 3.5 * change) {
+        ball.vx = ball.wx = (5 * ball.vx + 2 * ball.wx) / 7;
+        ball.vy = ball.wy = (5 * ball.vy + 2 * ball.wy) / 7;
+      } else {
+        slipX /= slip;
+        slipY /= slip;
+        ball.vx -= change * slipX;
+        ball.vy -= change * slipY;
+        ball.wx += 2.5 * change * slipX;
+        ball.wy += 2.5 * change * slipY;
+      }
+    }
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (speed > 0) {
+      const factor = Math.max(0, speed - (PHYSICS.rollFriction + PHYSICS.drag * speed) * h) / speed;
+      ball.vx *= factor;
+      ball.vy *= factor;
+    }
+    const spin = Math.hypot(ball.wx, ball.wy);
+    if (spin > 0) {
+      const factor = Math.max(0, spin - (PHYSICS.rollFriction + PHYSICS.drag * spin) * h) / spin;
+      ball.wx *= factor;
+      ball.wy *= factor;
+    }
+    if (Math.hypot(ball.vx, ball.vy) < PHYSICS.stopSpeed && Math.hypot(ball.wx, ball.wy) < PHYSICS.stopSpeed) {
+      ball.vx = ball.vy = ball.wx = ball.wy = 0;
+    }
+  }
+
+  function collideBalls(world) {
+    const { balls } = world;
+    const minDistance = 2 * R;
+    for (let i = 0; i < balls.length; i++) {
+      const a = balls[i];
+      if (a.state !== 'table') continue;
+      for (let j = i + 1; j < balls.length; j++) {
+        const b = balls[j];
+        if (b.state !== 'table') continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq >= minDistance * minDistance) continue;
+        let distance = Math.sqrt(distanceSq);
+        if (distance < 1e-6) {
+          dx = 1;
+          dy = 0;
+          distance = 1e-6;
+        }
+        const nx = dx / distance;
+        const ny = dy / distance;
+        const overlap = (minDistance - distance) / 2;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+        const approach = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (approach >= 0) continue;
+        const impulse = -(1 + PHYSICS.ballRestitution) * approach / 2;
+        a.vx -= impulse * nx;
+        a.vy -= impulse * ny;
+        b.vx += impulse * nx;
+        b.vy += impulse * ny;
+        if (world.firstHit === null) {
+          if (a.id === 0) world.firstHit = b.id;
+          else if (b.id === 0) world.firstHit = a.id;
+        }
+        if (world.events && -approach > 25) {
+          world.events.push({ type: 'hit', speed: -approach, x: a.x + nx * R, y: a.y + ny * R });
+        }
+      }
+    }
+  }
+
+  function collideCushions(world) {
+    for (const ball of world.balls) {
+      if (ball.state !== 'table') continue;
+      // Lejos de las bandas no hace falta mirar los segmentos.
+      if (ball.x > R + 1 && ball.x < W - R - 1 && ball.y > R + 1 && ball.y < H - R - 1) continue;
+      for (const segment of SEGMENTS) {
+        const px = ball.x - segment.ax;
+        const py = ball.y - segment.ay;
+        const along = clamp(px * segment.tx + py * segment.ty, 0, segment.length);
+        let nx = px - along * segment.tx;
+        let ny = py - along * segment.ty;
+        const distance = Math.hypot(nx, ny);
+        if (distance >= R || distance < 1e-6) continue;
+        nx /= distance;
+        ny /= distance;
+        ball.x += nx * (R - distance);
+        ball.y += ny * (R - distance);
+        const normal = ball.vx * nx + ball.vy * ny;
+        if (normal >= 0) continue;
+        const e = PHYSICS.cushionRestitution;
+        const grip = PHYSICS.cushionGrip;
+        const tangentX = ball.vx - normal * nx;
+        const tangentY = ball.vy - normal * ny;
+        ball.vx = tangentX * grip - e * normal * nx;
+        ball.vy = tangentY * grip - e * normal * ny;
+        const spinNormal = ball.wx * nx + ball.wy * ny;
+        ball.wx = (ball.wx - spinNormal * nx) * grip - e * spinNormal * nx;
+        ball.wy = (ball.wy - spinNormal * ny) * grip - e * spinNormal * ny;
+        if (world.events && -normal > 40) {
+          world.events.push({ type: 'cushion', speed: -normal, x: ball.x - nx * R, y: ball.y - ny * R });
+        }
+      }
+    }
+  }
+
+  function pocketBall(world, ball, pocketIndex) {
+    ball.pocket = pocketIndex;
+    world.pocketed.push(ball.id);
+    if (ball.id === 0) world.cueScratch = true;
+    if (world.instant) {
+      ball.state = 'pocketed';
+      ball.vx = ball.vy = ball.wx = ball.wy = 0;
+    } else {
+      ball.state = 'falling';
+      ball.fall = 0;
+      if (world.events) {
+        const speed = Math.hypot(ball.vx, ball.vy);
+        world.events.push({ type: 'pocket', id: ball.id, pocket: pocketIndex, speed });
+      }
+    }
+  }
+
+  function checkPockets(world) {
+    for (const ball of world.balls) {
+      if (ball.state !== 'table') continue;
+      let caught = -1;
+      for (let i = 0; i < POCKETS.length; i++) {
+        const pocket = POCKETS[i];
+        const dx = ball.x - pocket.x;
+        const dy = ball.y - pocket.y;
+        if (dx * dx + dy * dy < pocket.r * pocket.r) {
+          caught = i;
+          break;
+        }
+      }
+      // Red de seguridad: una bola fuera de la mesa cae en la tronera más cercana.
+      if (caught === -1 && (ball.x < -R || ball.x > W + R || ball.y < -R || ball.y > H + R)) {
+        let best = Infinity;
+        POCKETS.forEach((pocket, index) => {
+          const distance = Math.hypot(ball.x - pocket.x, ball.y - pocket.y);
+          if (distance < best) {
+            best = distance;
+            caught = index;
+          }
+        });
+      }
+      if (caught !== -1) pocketBall(world, ball, caught);
+    }
+  }
+
+  function updateFalling(world, dt) {
+    for (const ball of world.balls) {
+      if (ball.state !== 'falling') continue;
+      const pocket = POCKETS[ball.pocket];
+      const pull = Math.min(1, dt * 14);
+      ball.x += (pocket.x - ball.x) * pull;
+      ball.y += (pocket.y - ball.y) * pull;
+      ball.fall += dt / PHYSICS.fallTime;
+      if (ball.fall >= 1) {
+        ball.fall = 1;
+        ball.state = 'pocketed';
+        ball.vx = ball.vy = ball.wx = ball.wy = 0;
+      }
+    }
+  }
+
+  function stepWorld(world, dt) {
+    let fastest = 0;
+    for (const ball of world.balls) {
+      if (ball.state !== 'table') continue;
+      fastest = Math.max(fastest, Math.abs(ball.vx), Math.abs(ball.vy));
+    }
+    const substeps = Math.max(1, Math.ceil(fastest * 1.42 * dt / PHYSICS.maxMove));
+    const h = dt / substeps;
+    for (let i = 0; i < substeps; i++) {
+      for (const ball of world.balls) {
+        if (ball.state !== 'table') continue;
+        applyFriction(ball, h);
+        ball.x += ball.vx * h;
+        ball.y += ball.vy * h;
+      }
+      collideBalls(world);
+      collideCushions(world);
+      checkPockets(world);
+    }
+    updateFalling(world, dt);
+  }
+
+  function isSettled(balls) {
+    return balls.every(ball => ball.state === 'pocketed'
+      || (ball.state === 'table' && ball.vx === 0 && ball.vy === 0 && ball.wx === 0 && ball.wy === 0));
+  }
+
+  // Simula un tiro sobre una copia de las bolas (para la CPU).
+  function simulateShot(balls, angle, speed, maxTime = 14) {
+    const world = { balls: cloneBalls(balls), firstHit: null, pocketed: [], cueScratch: false, events: null, instant: true };
+    const cue = world.balls.find(ball => ball.id === 0);
+    cue.vx = Math.cos(angle) * speed;
+    cue.vy = Math.sin(angle) * speed;
+    cue.wx = cue.wy = 0;
+    const dt = 1 / 120;
+    let time = 0;
+    while (time < maxTime) {
+      stepWorld(world, dt);
+      time += dt;
+      if (isSettled(world.balls)) break;
+    }
+    return { balls: world.balls, firstHit: world.firstHit, pocketed: world.pocketed, cueScratch: world.cueScratch, cue };
+  }
+
+  /* --- Fuerza --- */
+
+  // La fuerza crece más despacio al principio para afinar los tiros suaves.
+  function powerToSpeed(power) {
+    return PHYSICS.minSpeed + (PHYSICS.maxSpeed - PHYSICS.minSpeed) * Math.pow(clamp(power, 0, 1), 1.5);
+  }
+
+  function speedToPower(speed) {
+    return Math.pow(clamp((speed - PHYSICS.minSpeed) / (PHYSICS.maxSpeed - PHYSICS.minSpeed), 0, 1), 1 / 1.5);
+  }
+
+  // Velocidad que conserva una bola golpeada (sin rodar aún) tras recorrer «distance».
+  function speedAfter(speed, distance) {
+    const ball = createBall(-1, 0, 0);
+    ball.vx = speed;
+    const h = 1 / 120;
+    while (ball.x < distance) {
+      applyFriction(ball, h);
+      if (ball.vx <= 0) return 0;
+      ball.x += ball.vx * h;
+    }
+    return ball.vx;
+  }
+
+  // Velocidad mínima para que una bola parada recorra «distance» y llegue con «arrive».
+  function speedFor(distance, arrive) {
+    let low = 0;
+    let high = PHYSICS.maxSpeed * 2;
+    for (let i = 0; i < 22; i++) {
+      const middle = (low + high) / 2;
+      if (speedAfter(middle, distance) >= arrive) high = middle;
+      else low = middle;
+    }
+    return high;
+  }
+
+  /* --- Apuntado --- */
+
+  // Primera bola o banda que encuentra la blanca en la dirección dada.
+  function castCue(balls, cue, angle) {
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    let bestT = Infinity;
+    let hitBall = null;
+    for (const ball of balls) {
+      if (ball.id === 0 || ball.state !== 'table') continue;
+      const ox = cue.x - ball.x;
+      const oy = cue.y - ball.y;
+      const b = ox * dx + oy * dy;
+      const c = ox * ox + oy * oy - 4 * R * R;
+      const discriminant = b * b - c;
+      if (discriminant < 0) continue;
+      const t = -b - Math.sqrt(discriminant);
+      if (t > -1 && t < bestT) {
+        bestT = Math.max(0, t);
+        hitBall = ball;
+      }
+    }
+    let hitSegment = null;
+    for (const segment of SEGMENTS) {
+      const t = sweepSegment(cue.x, cue.y, dx, dy, segment);
+      if (t < bestT) {
+        bestT = t;
+        hitBall = null;
+        hitSegment = segment;
+      }
+    }
+    if (!Number.isFinite(bestT)) bestT = W * 1.2;
+    const x = cue.x + dx * bestT;
+    const y = cue.y + dy * bestT;
+    const result = { x, y, distance: bestT, ball: hitBall ? hitBall.id : null, cushion: Boolean(hitSegment) };
+    if (hitBall) {
+      const nx = (hitBall.x - x) / (2 * R);
+      const ny = (hitBall.y - y) / (2 * R);
+      const along = dx * nx + dy * ny;
+      result.targetX = nx;
+      result.targetY = ny;
+      result.targetPower = along;
+      result.cueX = dx - along * nx;
+      result.cueY = dy - along * ny;
+    }
+    return result;
+  }
+
+  // Momento en que un círculo de radio R que avanza desde (x, y) toca el segmento.
+  function sweepSegment(x, y, dx, dy, segment) {
+    let best = Infinity;
+    const nx = -segment.ty;
+    const ny = segment.tx;
+    const offset = (x - segment.ax) * nx + (y - segment.ay) * ny;
+    const speed = dx * nx + dy * ny;
+    const side = offset >= 0 ? 1 : -1;
+    if (speed * side < 0) {
+      const t = (side * R - offset) / speed;
+      if (t >= 0) {
+        const along = (x + dx * t - segment.ax) * segment.tx + (y + dy * t - segment.ay) * segment.ty;
+        if (along >= 0 && along <= segment.length) best = t;
+      }
+    }
+    for (const [px, py] of [[segment.ax, segment.ay], [segment.bx, segment.by]]) {
+      const ox = x - px;
+      const oy = y - py;
+      const b = ox * dx + oy * dy;
+      const c = ox * ox + oy * oy - R * R;
+      const discriminant = b * b - c;
+      if (discriminant < 0) continue;
+      const t = -b - Math.sqrt(discriminant);
+      if (t >= 0 && t < best) best = t;
+    }
+    return best;
+  }
+
+  // ¿Hay alguna bola (salvo las excluidas) a menos de «clearance» del segmento?
+  function isBlocked(balls, ax, ay, bx, by, exclude, clearance) {
+    const length = Math.hypot(bx - ax, by - ay);
+    if (length < 1e-6) return false;
+    const tx = (bx - ax) / length;
+    const ty = (by - ay) / length;
+    for (const ball of balls) {
+      if (ball.state !== 'table' || exclude.includes(ball.id)) continue;
+      const px = ball.x - ax;
+      const py = ball.y - ay;
+      const along = clamp(px * tx + py * ty, 0, length);
+      if (Math.hypot(px - along * tx, py - along * ty) < clearance) return true;
+    }
+    return false;
+  }
+
+  function isInsideKitchen(x, y) {
+    return x >= R && x <= TABLE.headX && y >= R && y <= H - R;
+  }
+
+  function isFree(balls, x, y, ignore) {
+    return balls.every(ball => ball.state !== 'table' || ball.id === ignore
+      || Math.hypot(ball.x - x, ball.y - y) >= 2 * R + 0.5);
+  }
+
+  // Hueco libre más cercano al punto, dentro de la zona dada.
+  function findFreeSpot(balls, x, y, area, ignore) {
+    const inside = (px, py) => px >= area.minX && px <= area.maxX && py >= area.minY && py <= area.maxY;
+    if (inside(x, y) && isFree(balls, x, y, ignore)) return { x, y };
+    for (let ring = 1; ring < 60; ring++) {
+      const radius = ring * R * 0.6;
+      const count = 8 + ring * 4;
+      for (let k = 0; k < count; k++) {
+        const angle = (k / count) * TAU;
+        const px = x + Math.cos(angle) * radius;
+        const py = y + Math.sin(angle) * radius;
+        if (inside(px, py) && isFree(balls, px, py, ignore)) return { x: px, y: py };
+      }
+    }
+    return { x, y };
+  }
+
+  const KITCHEN = { minX: R, maxX: TABLE.headX, minY: R, maxY: H - R };
+  const WHOLE_TABLE = { minX: R, maxX: W - R, minY: R, maxY: H - R };
+
+  /* --- CPU --- */
+
+  // Tiros directos bola→tronera posibles desde una posición de la blanca.
+  function findDirectShots(balls, cueX, cueY, targets) {
+    const shots = [];
+    for (const id of targets) {
+      const target = balls[id];
+      if (!target || target.state !== 'table') continue;
+      POCKETS.forEach((pocket, pocketIndex) => {
+        let ux = pocket.aimX - target.x;
+        let uy = pocket.aimY - target.y;
+        const toPocket = Math.hypot(ux, uy);
+        if (toPocket < 1) return;
+        ux /= toPocket;
+        uy /= toPocket;
+        // En las centrales la bola debe entrar bastante de frente.
+        if (pocket.side && Math.abs(uy) < 0.5) return;
+        const ghostX = target.x - ux * 2 * R;
+        const ghostY = target.y - uy * 2 * R;
+        if (ghostX < R || ghostX > W - R || ghostY < R || ghostY > H - R) return;
+        let ax = ghostX - cueX;
+        let ay = ghostY - cueY;
+        const toGhost = Math.hypot(ax, ay);
+        if (toGhost < 1) return;
+        ax /= toGhost;
+        ay /= toGhost;
+        const cut = ax * ux + ay * uy;
+        if (cut < 0.2) return;
+        if (isBlocked(balls, cueX, cueY, ghostX, ghostY, [0, id], 2 * R - 0.5)) return;
+        if (isBlocked(balls, target.x, target.y, pocket.aimX, pocket.aimY, [0, id], 2 * R - 0.5)) return;
+        shots.push({
+          target: id,
+          pocket: pocketIndex,
+          angle: Math.atan2(ay, ax),
+          cut,
+          toGhost,
+          toPocket,
+          cueX,
+          cueY,
+          score: toGhost * 0.35 + toPocket + (1 / (cut * cut) - 1) * 650
+        });
+      });
+    }
+    return shots.sort((a, b) => a.score - b.score);
+  }
+
+  // Fuerza para que la bola objetivo llegue a la tronera con algo de margen.
+  function powerForShot(shot) {
+    const objectSpeed = speedFor(shot.toPocket + 160, 150);
+    const impact = objectSpeed / (shot.cut * (1 + PHYSICS.ballRestitution) / 2);
+    const speed = speedFor(shot.toGhost, impact) * 1.05;
+    return clamp(speedToPower(speed), 0.12, 1);
+  }
+
+  function kitchenSpots(balls) {
+    const spots = [];
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 6; j++) {
+        const x = R + 30 + (TABLE.headX - R - 30) * (i / 3);
+        const y = R + 40 + (H - 2 * R - 80) * (j / 5);
+        if (isFree(balls, x, y, 0)) spots.push({ x, y });
+      }
+    }
+    return spots;
+  }
+
+  /**
+   * Plan de tiro de la CPU. Es un generador: cada simulación cede el control
+   * para que la partida no se congele mientras «piensa».
+   */
+  function* planShot(game, levelKey, random) {
+    const level = LEVELS[levelKey] || LEVELS.normal;
+    const player = game.turn;
+    const balls = game.balls;
+    const cue = balls[0];
+    const targets = game.legalTargets(player);
+    const withNoise = plan => {
+      plan.angle += gaussian(random) * level.aimError * Math.PI / 180;
+      plan.power = clamp(plan.power * (1 + gaussian(random) * level.powerError), 0.08, 1);
+      return plan;
+    };
+
+    if (game.isBreak) {
+      const y = H / 2 + (random() - 0.5) * 240;
+      const x = TABLE.headX - 10;
+      const apex = balls.filter(ball => ball.id !== 0).reduce((a, b) => (a.x < b.x ? a : b));
+      return withNoise({
+        cue: game.ballInHand ? { x, y } : null,
+        angle: Math.atan2(apex.y - y + (random() - 0.5) * 8, apex.x - x),
+        power: 0.92 + random() * 0.08
+      });
+    }
+
+    const spots = game.ballInHand ? kitchenSpots(balls) : [{ x: cue.x, y: cue.y }];
+    let shots = [];
+    for (const spot of spots) {
+      const placed = game.ballInHand ? balls.map(ball => (ball.id === 0 ? { ...ball, x: spot.x, y: spot.y } : ball)) : balls;
+      shots = shots.concat(findDirectShots(placed, spot.x, spot.y, targets));
+    }
+    shots.sort((a, b) => a.score - b.score);
+
+    const toPlan = shot => ({
+      cue: game.ballInHand ? { x: shot.cueX, y: shot.cueY } : null,
+      angle: shot.angle,
+      power: powerForShot(shot)
+    });
+
+    if (shots.length && level.sims === 0) {
+      let pick = 0;
+      if (random() < level.sloppy) pick = Math.min(shots.length - 1, 1 + Math.floor(random() * 3));
+      return withNoise(toPlan(shots[pick]));
+    }
+
+    // Valora el resultado simulado de un tiro.
+    const evaluate = (result, plan) => {
+      const ownGroup = game.groups[player];
+      const before = game.remainingFor(player);
+      if (result.cueScratch) return -100;
+      if (result.firstHit === null || !targets.includes(result.firstHit)) return -80;
+      if (result.pocketed.includes(BLACK)) return before === 0 ? 1000 : -1000;
+      let value = 0;
+      for (const id of result.pocketed) {
+        if (id === 0) continue;
+        if (game.mode === 'solo' || (ownGroup ? groupOf(id) === ownGroup : true)) value += 100;
+        else value -= 25;
+      }
+      if (level.positional && value > 0) {
+        const next = game.legalTargetsFor(result.balls, player, result.pocketed);
+        const follow = findDirectShots(result.balls, result.cue.x, result.cue.y, next);
+        value += follow.length ? 30 - Math.min(25, follow[0].score / 80) : 0;
+      }
+      return value + plan.power * 2;
+    };
+
+    const simulateFrom = plan => {
+      const start = plan.cue ? balls.map(ball => (ball.id === 0 ? { ...ball, x: plan.cue.x, y: plan.cue.y } : ball)) : balls;
+      return simulateShot(start, plan.angle, powerToSpeed(plan.power));
+    };
+
+    let best = null;
+    for (const shot of shots.slice(0, level.sims)) {
+      for (const factor of level.powers) {
+        const plan = toPlan(shot);
+        plan.power = clamp(plan.power * factor, 0.1, 1);
+        const value = evaluate(simulateFrom(plan), plan);
+        if (!best || value > best.value) best = { plan, value };
+        yield;
+      }
+    }
+    if (best && best.value > 50) return withNoise(best.plan);
+
+    // Sin tiro claro: toque seguro a una bola propia, comprobado con la simulación.
+    const origin = game.ballInHand ? findFreeSpot(balls, TABLE.headX * 0.6, H / 2, KITCHEN, 0) : cue;
+    const safeties = [];
+    for (const id of targets) {
+      const target = balls[id];
+      const base = Math.atan2(target.y - origin.y, target.x - origin.x);
+      for (const offset of [0, -0.04, 0.04, -0.09, 0.09]) safeties.push(base + offset);
+    }
+    for (let k = 0; k < 24; k++) safeties.push((k / 24) * TAU);
+    for (const angle of safeties.slice(0, 40)) {
+      for (const power of [0.35, 0.55]) {
+        const plan = { cue: game.ballInHand ? { x: origin.x, y: origin.y } : null, angle, power };
+        const value = evaluate(simulateFrom(plan), plan);
+        if (!best || value > best.value) best = { plan, value };
+        yield;
+      }
+      if (best && best.value > 0) break;
+    }
+    return withNoise(best ? best.plan : { cue: null, angle: random() * TAU, power: 0.5 });
+  }
+
+  /* --- Partida --- */
+
+  /**
+   * options.mode: 'solo' o 'cpu'; options.level: 'facil', 'normal' o 'dificil';
+   * options.demo: la CPU juega contra sí misma (fondo del menú y vídeo).
+   */
+  function createGame(options = {}) {
+    const mode = options.mode === 'cpu' || options.demo ? 'cpu' : 'solo';
+    const level = LEVELS[options.level] ? options.level : 'normal';
+    const demo = Boolean(options.demo);
+    const seed = options.seed === undefined ? Math.floor(Math.random() * 4294967296) : options.seed;
+    const random = createRandom(seed);
+    const players = demo ? ['cpu', 'cpu'] : mode === 'cpu' ? ['human', 'cpu'] : ['human'];
+    const world = { balls: rackBalls(random), firstHit: null, pocketed: [], cueScratch: false, events: [], instant: false };
+
+    const game = {
+      mode,
+      level,
+      demo,
+      seed,
+      players,
+      balls: world.balls,
+      events: world.events,
+      // Fases: aim (esperando tiro), moving (bolas en movimiento), over (fin).
+      phase: 'aim',
+      turn: 0,
+      ballInHand: true,
+      isBreak: true,
+      shotsLeft: 1,
+      groups: [null, null],
+      shots: [0, 0],
+      fouls: [0, 0],
+      potted: [0, 0],
+      time: 0,
+      endTime: 0,
+      shotTime: 0,
+      winner: null,
+      overReason: null,
+      cpu: null,
+      stepCount: 0,
+      shot: null
+    };
+
+    const tableBalls = () => game.balls.filter(ball => ball.state === 'table');
+    const opponent = player => (players.length === 1 ? player : 1 - player);
+
+    // Bolas que el jugador puede tocar primero.
+    function legalTargetsFor(balls, player, alsoGone = []) {
+      const onTable = balls.filter(ball => ball.state === 'table' && ball.id !== 0 && !alsoGone.includes(ball.id));
+      const group = mode === 'solo' ? null : game.groups[player];
+      const own = onTable.filter(ball => ball.id !== BLACK && (!group || groupOf(ball.id) === group));
+      if (own.length) return own.map(ball => ball.id);
+      return onTable.filter(ball => ball.id === BLACK).map(ball => ball.id);
+    }
+
+    game.legalTargetsFor = legalTargetsFor;
+    game.legalTargets = player => legalTargetsFor(game.balls, player);
+
+    // Bolas que le quedan al jugador antes de la negra.
+    game.remainingFor = player => {
+      const group = mode === 'solo' ? null : game.groups[player];
+      return tableBalls().filter(ball => ball.id !== 0 && ball.id !== BLACK && (!group || groupOf(ball.id) === group)).length;
+    };
+
+    game.isHumanTurn = () => players[game.turn] === 'human';
+    game.isCpuTurn = () => players[game.turn] === 'cpu';
+    game.canAim = () => game.phase === 'aim' && game.isHumanTurn();
+    game.predict = angle => castCue(game.balls, game.balls[0], angle);
+
+    game.canPlaceCue = (x, y) => game.ballInHand && isInsideKitchen(x, y) && isFree(game.balls, x, y, 0);
+
+    // Bola en mano: coloca la blanca en la cabecera (la deja donde estaba si no cabe).
+    game.placeCue = (x, y) => {
+      if (game.phase !== 'aim' || !game.ballInHand) return false;
+      const px = clamp(x, KITCHEN.minX, KITCHEN.maxX);
+      const py = clamp(y, KITCHEN.minY, KITCHEN.maxY);
+      if (!isFree(game.balls, px, py, 0)) return false;
+      game.balls[0].x = px;
+      game.balls[0].y = py;
+      return true;
+    };
+
+    game.shoot = (angle, power) => {
+      if (game.phase !== 'aim' || game.balls[0].state !== 'table') return false;
+      const speed = powerToSpeed(power);
+      const cue = game.balls[0];
+      cue.vx = Math.cos(angle) * speed;
+      cue.vy = Math.sin(angle) * speed;
+      cue.wx = cue.wy = 0;
+      world.firstHit = null;
+      world.pocketed = [];
+      world.cueScratch = false;
+      game.shot = {
+        player: game.turn,
+        isBreak: game.isBreak,
+        targets: game.legalTargets(game.turn),
+        remaining: game.remainingFor(game.turn)
+      };
+      game.shots[game.turn]++;
+      game.ballInHand = false;
+      game.phase = 'moving';
+      game.shotTime = 0;
+      game.cpu = null;
+      game.events.push({ type: 'shot', power, player: game.turn });
+      return true;
+    };
+
+    function respot(ball, x, y, area) {
+      const spot = findFreeSpot(game.balls, x, y, area, ball.id);
+      ball.x = spot.x;
+      ball.y = spot.y;
+      ball.vx = ball.vy = ball.wx = ball.wy = 0;
+      ball.state = 'table';
+      ball.fall = 0;
+      ball.pocket = -1;
+    }
+
+    function finish(winner, reason) {
+      game.phase = 'over';
+      game.winner = winner;
+      game.overReason = reason;
+      game.endTime = game.time;
+      game.events.push({ type: 'over', winner, reason, player: game.shot.player });
+    }
+
+    // Aplica las reglas al terminar el tiro.
+    function endShot() {
+      const shot = game.shot;
+      const player = shot.player;
+      const rival = opponent(player);
+      const pocketed = world.pocketed.filter(id => id !== 0);
+      const objectBalls = pocketed.filter(id => id !== BLACK);
+
+      let foul = null;
+      if (world.cueScratch) foul = 'scratch';
+      else if (world.firstHit === null) foul = 'miss';
+      else if (!shot.isBreak && !shot.targets.includes(world.firstHit)) foul = 'wrong';
+
+      game.potted[player] += objectBalls.length;
+
+      if (pocketed.includes(BLACK)) {
+        if (shot.isBreak) {
+          respot(game.balls[BLACK], TABLE.footX, H / 2, WHOLE_TABLE);
+          game.events.push({ type: 'respot', id: BLACK });
+        } else if (!foul && shot.remaining === 0) {
+          finish(player, 'black');
+          return;
+        } else {
+          if (world.cueScratch) respot(game.balls[0], TABLE.headX, H / 2, KITCHEN);
+          finish(players.length === 1 ? null : rival, foul ? 'black-foul' : 'black-early');
+          return;
+        }
+      }
+
+      // Mesa abierta: la primera bola metida sin falta (después del saque) decide los grupos.
+      if (mode === 'cpu' && !foul && !shot.isBreak && !game.groups[player] && objectBalls.length) {
+        const group = groupOf(objectBalls[0]);
+        game.groups[player] = group;
+        game.groups[rival] = group === 'lisas' ? 'rayadas' : 'lisas';
+        game.events.push({ type: 'group', player, group });
+      }
+
+      const ownGroup = game.groups[player];
+      const scored = objectBalls.some(id => mode === 'solo' || shot.isBreak || !ownGroup || groupOf(id) === ownGroup);
+
+      game.isBreak = false;
+      if (world.cueScratch) respot(game.balls[0], TABLE.headX, H / 2, KITCHEN);
+
+      if (foul) {
+        game.fouls[player]++;
+        game.events.push({ type: 'foul', reason: foul, player });
+        if (mode === 'solo') {
+          // Sin rival, la falta cuesta 2 tiros; la blanca vuelve a la cabecera si ha entrado.
+          game.shots[player] += 2;
+          game.ballInHand = world.cueScratch;
+          game.shotsLeft = 1;
+        } else {
+          game.turn = rival;
+          game.shotsLeft = 2;
+          game.ballInHand = true;
+          const cue = game.balls[0];
+          if (!world.cueScratch && !isInsideKitchen(cue.x, cue.y)) respot(cue, TABLE.headX, H / 2, KITCHEN);
+          game.events.push({ type: 'turn', player: rival, shots: 2, ballInHand: true });
+        }
+      } else if (!scored && mode === 'cpu') {
+        if (game.shotsLeft > 1) {
+          game.shotsLeft--;
+          game.events.push({ type: 'turn', player, shots: game.shotsLeft, ballInHand: false, again: true });
+        } else {
+          game.turn = rival;
+          game.shotsLeft = 1;
+          game.events.push({ type: 'turn', player: rival, shots: 1, ballInHand: false });
+        }
+      }
+      game.phase = 'aim';
+      game.cpu = null;
+    }
+
+    function runCpu(dt) {
+      const levelKey = demo ? (game.turn === 0 ? 'normal' : 'dificil') : level;
+      const settings = LEVELS[levelKey];
+      if (!game.cpu) {
+        game.cpu = { stage: 'think', time: 0, planner: planShot(game, levelKey, random), plan: null, angle: 0, power: 0 };
+      }
+      const cpu = game.cpu;
+      cpu.time += dt;
+      if (cpu.stage === 'think') {
+        if (!cpu.plan && game.stepCount % 4 === 0) {
+          const next = cpu.planner.next();
+          if (next.done) cpu.plan = next.value;
+        }
+        if (cpu.plan && cpu.time >= settings.think) {
+          if (cpu.plan.cue) game.placeCue(cpu.plan.cue.x, cpu.plan.cue.y);
+          cpu.stage = 'aim';
+          cpu.time = 0;
+          cpu.angle = cpu.plan.angle;
+          cpu.power = cpu.plan.power;
+        }
+      } else if (cpu.time >= 0.9) {
+        game.shoot(cpu.angle, cpu.power);
+      }
+    }
+
+    game.step = dt => {
+      game.stepCount++;
+      if (game.phase !== 'over') game.time += dt;
+      if (game.phase === 'moving') {
+        stepWorld(world, dt);
+        game.shotTime += dt;
+        if (game.shotTime > PHYSICS.maxShotTime) {
+          game.balls.forEach(ball => {
+            ball.vx = ball.vy = ball.wx = ball.wy = 0;
+          });
+        }
+        if (isSettled(game.balls)) endShot();
+      } else {
+        updateFalling(world, dt);
+        if (game.phase === 'aim' && game.isCpuTurn()) runCpu(dt);
+      }
+    };
+
+    return game;
+  }
+
+  return {
+    STEP,
+    TABLE,
+    PHYSICS,
+    PULL_MAX,
+    LEVELS,
+    POCKETS,
+    SEGMENTS,
+    BLACK,
+    clamp,
+    groupOf,
+    createRandom,
+    createGame,
+    simulateShot,
+    powerToSpeed,
+    speedToPower,
+    castCue,
+    isInsideKitchen
+  };
+});
+
+/**
+ * Billar: dibujo en Canvas 2D.
+ *
+ * La mesa se coloca con un margen alrededor igual al arrastre de fuerza máxima,
+ * así siempre hay sitio para tirar con toda la fuerza, y se gira a vertical si
+ * la pantalla es alta. La mesa fija se dibuja una vez en un lienzo aparte.
+ */
+(function (root) {
+  'use strict';
+
+  // Colores de las bolas 1 a 8 (las rayadas repiten color: 9 = 1, 10 = 2...).
+  const BALL_COLORS = {
+    1: '#f2c12e',
+    2: '#2457c5',
+    3: '#d9392b',
+    4: '#5d3ea0',
+    5: '#f07b22',
+    6: '#1a8b50',
+    7: '#8c2b2b',
+    8: '#181818'
+  };
+  const CUE_COLOR = '#f7f3e8';
+  const ROOM_COLOR = '#13201a';
+  const FELT = '#1f7a4d';
+  const FELT_DARK = '#17643e';
+
+  function createRenderer(canvas, options = {}) {
+    const core = root.BillarCore;
+    const { TABLE, POCKETS, PULL_MAX } = core;
+    const W = TABLE.width;
+    const H = TABLE.height;
+    const R = TABLE.ballRadius;
+    const MARGIN = PULL_MAX + R + 12;
+    const reducedMotion = options.reducedMotion || (() => false);
+    const context = canvas.getContext('2d');
+    const tableLayer = document.createElement('canvas');
+    const sprites = new Map();
+    let shadowSprite = null;
+    let width = 0;
+    let height = 0;
+    let ratio = 1;
+    let clock = 0;
+
+    // Vista: escala (px por mm), giro y origen en píxeles CSS.
+    const view = { scale: 1, portrait: false, ox: 0, oy: 0 };
+
+    function layout() {
+      const fit = (w, h) => Math.min(width / w, height / h);
+      const landscape = fit(W + 2 * MARGIN, H + 2 * MARGIN);
+      const portrait = fit(H + 2 * MARGIN, W + 2 * MARGIN);
+      view.portrait = portrait > landscape * 1.08;
+      view.scale = view.portrait ? portrait : landscape;
+      const s = view.scale;
+      if (view.portrait) {
+        view.ox = (width - H * s) / 2;
+        view.oy = (height - W * s) / 2;
+      } else {
+        view.ox = (width - W * s) / 2;
+        view.oy = (height - H * s) / 2;
+      }
+    }
+
+    // De mesa (mm) a pantalla (px CSS) y al revés. En vertical, la cabecera queda abajo.
+    function toScreen(x, y) {
+      const s = view.scale;
+      return view.portrait
+        ? { x: view.ox + y * s, y: view.oy + (W - x) * s }
+        : { x: view.ox + x * s, y: view.oy + y * s };
+    }
+
+    function toTable(px, py) {
+      const s = view.scale;
+      return view.portrait
+        ? { x: W - (py - view.oy) / s, y: (px - view.ox) / s }
+        : { x: (px - view.ox) / s, y: (py - view.oy) / s };
+    }
+
+    function setTableTransform(target) {
+      const s = view.scale * ratio;
+      if (view.portrait) {
+        target.setTransform(0, -s, s, 0, view.ox * ratio, (view.oy + W * view.scale) * ratio);
+      } else {
+        target.setTransform(s, 0, 0, s, view.ox * ratio, view.oy * ratio);
+      }
+    }
+
+    /* --- Mesa fija --- */
+
+    function roundedRect(target, x, y, w, h, r) {
+      target.beginPath();
+      target.moveTo(x + r, y);
+      target.arcTo(x + w, y, x + w, y + h, r);
+      target.arcTo(x + w, y + h, x, y + h, r);
+      target.arcTo(x, y + h, x, y, r);
+      target.arcTo(x, y, x + w, y, r);
+      target.closePath();
+    }
+
+    // Garganta de cada tronera, entre las mandíbulas.
+    function pocketThroat(target, index) {
+      const { cornerMouth: c, sideMouth: m, jaw: j } = TABLE;
+      const shapes = [
+        [[c, 0], [c - j, -j], [-j, c - j], [0, c]],
+        [[W / 2 - m, 0], [W / 2 - m, -j], [W / 2 + m, -j], [W / 2 + m, 0]],
+        [[W - c, 0], [W - c + j, -j], [W + j, c - j], [W, c]],
+        [[c, H], [c - j, H + j], [-j, H - c + j], [0, H - c]],
+        [[W / 2 - m, H], [W / 2 - m, H + j], [W / 2 + m, H + j], [W / 2 + m, H]],
+        [[W - c, H], [W - c + j, H + j], [W + j, H - c + j], [W, H - c]]
+      ];
+      target.beginPath();
+      shapes[index].forEach(([x, y], k) => (k ? target.lineTo(x, y) : target.moveTo(x, y)));
+      target.closePath();
+    }
+
+    function holeCenter(pocket) {
+      const push = pocket.side ? 14 : 12;
+      return {
+        x: pocket.x + Math.sign(pocket.x - W / 2) * (pocket.side ? 0 : push),
+        y: pocket.y + Math.sign(pocket.y - H / 2) * push
+      };
+    }
+
+    function drawTableLayer() {
+      tableLayer.width = Math.max(1, Math.round(width * ratio));
+      tableLayer.height = Math.max(1, Math.round(height * ratio));
+      const g = tableLayer.getContext('2d');
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      // Sala: luz cenital sobre la mesa.
+      const center = toScreen(W / 2, H / 2);
+      const room = g.createRadialGradient(center.x, center.y, 0, center.x, center.y, Math.max(width, height) * 0.75);
+      room.addColorStop(0, '#22352b');
+      room.addColorStop(1, ROOM_COLOR);
+      g.fillStyle = room;
+      g.fillRect(0, 0, width, height);
+
+      setTableTransform(g);
+      const { rail, cushion } = TABLE;
+
+      // Sombra de la mesa sobre el suelo.
+      g.save();
+      g.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      g.shadowBlur = 40 * view.scale * ratio;
+      roundedRect(g, -rail, -rail, W + 2 * rail, H + 2 * rail, 46);
+      g.fillStyle = '#5a3418';
+      g.fill();
+      g.restore();
+
+      // Madera.
+      const wood = g.createLinearGradient(0, -rail, 0, H + rail);
+      wood.addColorStop(0, '#8a5629');
+      wood.addColorStop(0.5, '#6e4020');
+      wood.addColorStop(1, '#583116');
+      roundedRect(g, -rail, -rail, W + 2 * rail, H + 2 * rail, 46);
+      g.fillStyle = wood;
+      g.fill();
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(255, 220, 170, 0.18)';
+      roundedRect(g, -rail + 10, -rail + 10, W + 2 * rail - 20, H + 2 * rail - 20, 38);
+      g.stroke();
+
+      // Bandas de goma forradas de paño.
+      g.fillStyle = FELT_DARK;
+      g.fillRect(-cushion, -cushion, W + 2 * cushion, H + 2 * cushion);
+
+      // Paño con la luz en el centro.
+      const felt = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.62);
+      felt.addColorStop(0, '#25905a');
+      felt.addColorStop(1, FELT);
+      g.fillStyle = felt;
+      g.fillRect(0, 0, W, H);
+
+      // Sombra de las bandas sobre el paño.
+      g.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+      g.lineWidth = 8;
+      g.strokeRect(4, 4, W - 8, H - 8);
+
+      // Troneras: garganta y agujero.
+      POCKETS.forEach((pocket, index) => {
+        const hole = holeCenter(pocket);
+        const radius = pocket.side ? 50 : 56;
+        g.fillStyle = '#2a1a0f';
+        g.beginPath();
+        g.arc(hole.x, hole.y, radius + 12, 0, Math.PI * 2);
+        g.fill();
+        pocketThroat(g, index);
+        g.fillStyle = '#0f3d26';
+        g.fill();
+        const depth = g.createRadialGradient(hole.x, hole.y, radius * 0.2, hole.x, hole.y, radius);
+        depth.addColorStop(0, '#000000');
+        depth.addColorStop(1, '#141414');
+        g.fillStyle = depth;
+        g.beginPath();
+        g.arc(hole.x, hole.y, radius, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Diamantes de las bandas.
+      g.fillStyle = '#efe3c4';
+      const diamond = (x, y) => {
+        g.beginPath();
+        g.moveTo(x, y - 9);
+        g.lineTo(x + 6, y);
+        g.lineTo(x, y + 9);
+        g.lineTo(x - 6, y);
+        g.closePath();
+        g.fill();
+      };
+      const middle = cushion + (rail - cushion) / 2;
+      for (let k = 1; k < 8; k++) {
+        if (k === 4) continue;
+        diamond((W * k) / 8, -middle);
+        diamond((W * k) / 8, H + middle);
+      }
+      for (let k = 1; k < 4; k++) {
+        diamond(-middle, (H * k) / 4);
+        diamond(W + middle, (H * k) / 4);
+      }
+
+      // Línea de cabecera y puntos de salida.
+      g.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(TABLE.headX, 0);
+      g.lineTo(TABLE.headX, H);
+      g.stroke();
+      g.fillStyle = 'rgba(255, 255, 255, 0.3)';
+      [TABLE.headX, TABLE.footX].forEach(x => {
+        g.beginPath();
+        g.arc(x, H / 2, 5, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
+
+    /* --- Bolas --- */
+
+    function makeSprite(id) {
+      const radius = R * view.scale * ratio;
+      const size = Math.ceil(radius * 2 + 4);
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = size;
+      const g = sprite.getContext('2d');
+      const c = size / 2;
+      g.save();
+      g.beginPath();
+      g.arc(c, c, radius, 0, Math.PI * 2);
+      g.clip();
+      if (id === 0) {
+        g.fillStyle = CUE_COLOR;
+        g.fillRect(0, 0, size, size);
+      } else if (id > 8) {
+        g.fillStyle = CUE_COLOR;
+        g.fillRect(0, 0, size, size);
+        g.fillStyle = BALL_COLORS[id - 8];
+        g.fillRect(0, c - radius * 0.56, size, radius * 1.12);
+      } else {
+        g.fillStyle = BALL_COLORS[id];
+        g.fillRect(0, 0, size, size);
+      }
+      if (id !== 0 && radius > 6) {
+        g.fillStyle = CUE_COLOR;
+        g.beginPath();
+        g.arc(c, c, radius * 0.46, 0, Math.PI * 2);
+        g.fill();
+        if (radius > 13) {
+          g.fillStyle = '#1b1b1b';
+          g.font = `700 ${Math.round(radius * (id > 9 ? 0.5 : 0.58))}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(String(id), c, c + radius * 0.04);
+        }
+      }
+      // Volumen: sombra hacia abajo a la derecha y brillo arriba a la izquierda.
+      const shade = g.createRadialGradient(c - radius * 0.35, c - radius * 0.4, radius * 0.1, c, c, radius * 1.05);
+      shade.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
+      shade.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
+      shade.addColorStop(1, 'rgba(0, 0, 0, 0.42)');
+      g.fillStyle = shade;
+      g.fillRect(0, 0, size, size);
+      g.restore();
+      g.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      g.beginPath();
+      g.ellipse(c - radius * 0.36, c - radius * 0.42, radius * 0.2, radius * 0.13, -0.6, 0, Math.PI * 2);
+      g.fill();
+      return sprite;
+    }
+
+    function makeShadow() {
+      const radius = R * view.scale * ratio;
+      const size = Math.ceil(radius * 3.2);
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = size;
+      const g = sprite.getContext('2d');
+      const shadow = g.createRadialGradient(size / 2, size / 2, radius * 0.4, size / 2, size / 2, radius * 1.4);
+      shadow.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+      shadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = shadow;
+      g.fillRect(0, 0, size, size);
+      return sprite;
+    }
+
+    function buildSprites() {
+      sprites.clear();
+      for (let id = 0; id <= 15; id++) sprites.set(id, makeSprite(id));
+      shadowSprite = makeShadow();
+    }
+
+    /* --- Dibujo por fotograma --- */
+
+    function drawKitchen(game) {
+      context.save();
+      setTableTransform(context);
+      context.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      context.fillRect(0, 0, TABLE.headX, H);
+      context.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(TABLE.headX, 0);
+      context.lineTo(TABLE.headX, H);
+      context.stroke();
+      const cue = game.balls[0];
+      if (cue.state === 'table') {
+        context.setLineDash([10, 8]);
+        context.lineDashOffset = reducedMotion() ? 0 : -clock * 30;
+        context.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        context.beginPath();
+        context.arc(cue.x, cue.y, R + 14, 0, Math.PI * 2);
+        context.stroke();
+      }
+      context.restore();
+    }
+
+    function drawBalls(game) {
+      const d = ratio;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      const shadowOffset = R * view.scale * 0.22;
+      for (const ball of game.balls) {
+        if (ball.state !== 'table') continue;
+        const p = toScreen(ball.x, ball.y);
+        context.drawImage(shadowSprite, (p.x + shadowOffset) * d - shadowSprite.width / 2, (p.y + shadowOffset * 1.3) * d - shadowSprite.height / 2);
+      }
+      for (const ball of game.balls) {
+        if (ball.state === 'pocketed') continue;
+        const sprite = sprites.get(ball.id);
+        const p = toScreen(ball.x, ball.y);
+        if (ball.state === 'falling') {
+          const size = sprite.width * (1 - ball.fall * 0.45);
+          context.globalAlpha = Math.max(0, 1 - ball.fall * ball.fall);
+          context.drawImage(sprite, p.x * d - size / 2, p.y * d - size / 2, size, size);
+          context.globalAlpha = 1;
+        } else {
+          context.drawImage(sprite, p.x * d - sprite.width / 2, p.y * d - sprite.height / 2);
+        }
+      }
+    }
+
+    function drawCueStick(cue, angle, pull) {
+      const px = 1 / view.scale;
+      const back = angle + Math.PI;
+      const dx = Math.cos(back);
+      const dy = Math.sin(back);
+      const tip = R + 10 + pull;
+      const length = 1450;
+      const nx = -dy;
+      const ny = dx;
+      const point = (along, side) => [cue.x + dx * along + nx * side, cue.y + dy * along + ny * side];
+      const piece = (from, to, w1, w2, color) => {
+        const a = point(from, w1);
+        const b = point(to, w2);
+        const c = point(to, -w2);
+        const e = point(from, -w1);
+        context.beginPath();
+        context.moveTo(a[0], a[1]);
+        context.lineTo(b[0], b[1]);
+        context.lineTo(c[0], c[1]);
+        context.lineTo(e[0], e[1]);
+        context.closePath();
+        context.fillStyle = color;
+        context.fill();
+      };
+      const width = along => 6.5 + (along / length) * 8.5;
+      context.save();
+      context.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      context.shadowBlur = 8 * ratio;
+      context.shadowOffsetX = 4 * ratio;
+      context.shadowOffsetY = 6 * ratio;
+      piece(tip, tip + length, width(0), width(length), '#e6c48a');
+      context.restore();
+      piece(tip, tip + 4, width(0), width(4), '#3d6fa8');
+      piece(tip + 4, tip + 24, width(4), width(24), '#f4efe2');
+      piece(tip + length * 0.62, tip + length, width(length * 0.62), width(length), '#3a1f12');
+      piece(tip + length * 0.62, tip + length * 0.62 + 14, width(length * 0.62), width(length * 0.62 + 14), '#d9b25c');
+      context.lineWidth = px;
+    }
+
+    function drawAim(game, aim) {
+      const cue = game.balls[0];
+      if (cue.state !== 'table') return;
+      const px = 1 / view.scale;
+      const prediction = game.predict(aim.angle);
+      const dx = Math.cos(aim.angle);
+      const dy = Math.sin(aim.angle);
+      context.save();
+      setTableTransform(context);
+      context.lineCap = 'round';
+
+      // Roja: hacia dónde irá la blanca, hasta el primer contacto.
+      context.strokeStyle = 'rgba(255, 82, 72, 0.95)';
+      context.lineWidth = 2.5 * px;
+      context.beginPath();
+      context.moveTo(cue.x + dx * R, cue.y + dy * R);
+      context.lineTo(prediction.x, prediction.y);
+      context.stroke();
+
+      // Bola fantasma y salida de las dos bolas tras el choque.
+      context.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      context.lineWidth = 2 * px;
+      context.beginPath();
+      context.arc(prediction.x, prediction.y, R, 0, Math.PI * 2);
+      context.stroke();
+      if (prediction.ball !== null && aim.guides !== false) {
+        const target = game.balls[prediction.ball];
+        const objectLength = 90 + 260 * prediction.targetPower;
+        context.strokeStyle = 'rgba(255, 82, 72, 0.85)';
+        context.beginPath();
+        context.moveTo(target.x, target.y);
+        context.lineTo(target.x + prediction.targetX * objectLength, target.y + prediction.targetY * objectLength);
+        context.stroke();
+        const deflection = Math.hypot(prediction.cueX, prediction.cueY);
+        if (deflection > 0.05) {
+          context.setLineDash([8 * px, 8 * px]);
+          context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          context.beginPath();
+          context.moveTo(prediction.x, prediction.y);
+          context.lineTo(prediction.x + prediction.cueX * 200, prediction.y + prediction.cueY * 200);
+          context.stroke();
+          context.setLineDash([]);
+        }
+      }
+
+      context.restore();
+    }
+
+    // Blanca: la fuerza, de la bola hacia el dedo o el cursor (por encima del taco).
+    function drawForce(game, aim) {
+      const cue = game.balls[0];
+      if (cue.state !== 'table' || !(aim.pull > 0)) return;
+      const px = 1 / view.scale;
+      const dx = Math.cos(aim.angle);
+      const dy = Math.sin(aim.angle);
+      context.save();
+      setTableTransform(context);
+      context.lineCap = 'round';
+      context.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      context.lineWidth = 3.5 * px;
+      context.beginPath();
+      context.moveTo(cue.x, cue.y);
+      context.lineTo(cue.x - dx * aim.pull, cue.y - dy * aim.pull);
+      context.stroke();
+      context.fillStyle = '#ffffff';
+      context.beginPath();
+      context.arc(cue.x - dx * aim.pull, cue.y - dy * aim.pull, 5 * px, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+
+    function drawStick(game, angle, pull) {
+      context.save();
+      setTableTransform(context);
+      drawCueStick(game.balls[0], angle, pull);
+      context.restore();
+    }
+
+    // Anillo suave que indica dónde pulsar para tirar.
+    function drawCueHint(game) {
+      const cue = game.balls[0];
+      if (cue.state !== 'table') return;
+      const pulse = reducedMotion() ? 0.5 : (Math.sin(clock * 3.2) + 1) / 2;
+      context.save();
+      setTableTransform(context);
+      context.strokeStyle = `rgba(255, 255, 255, ${0.25 + pulse * 0.3})`;
+      context.lineWidth = 2.5 / view.scale;
+      context.beginPath();
+      context.arc(cue.x, cue.y, R + 8 + pulse * 6, 0, Math.PI * 2);
+      context.stroke();
+      context.restore();
+    }
+
+    // Bandeja bajo la mesa con las bolas de cada jugador (las metidas, apagadas).
+    function drawTray(game) {
+      const size = Math.min(26, Math.max(12, R * 2 * view.scale));
+      const gap = size * 0.25;
+      const below = toScreen(view.portrait ? -TABLE.rail : W / 2, view.portrait ? H / 2 : H + TABLE.rail);
+      const space = height - below.y;
+      if (space < size + 8) return;
+      const y = below.y + Math.min(space / 2, size * 1.2);
+      const solids = [1, 2, 3, 4, 5, 6, 7];
+      const stripes = [9, 10, 11, 12, 13, 14, 15];
+      let rows = [];
+      if (game.mode === 'solo') {
+        rows = [{ label: '', ids: solids.concat(stripes, 8) }];
+      } else if (game.groups[0]) {
+        rows = [0, 1].map(player => ({
+          label: player === 0 ? 'Tú' : 'CPU',
+          ids: (game.groups[player] === 'lisas' ? solids : stripes).concat(8)
+        }));
+      }
+      if (!rows.length) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.font = `700 ${Math.round(size * 0.62)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      context.textBaseline = 'middle';
+      const labelWidth = row => (row.label ? context.measureText(row.label).width + size * 0.4 : 0);
+      const rowWidth = row => labelWidth(row) + row.ids.length * size + (row.ids.length - 1) * gap;
+      const total = rows.reduce((sum, row) => sum + rowWidth(row), 0) + (rows.length - 1) * size * 1.2;
+      if (total > width - 16) return;
+      let x = width / 2 - total / 2;
+      rows.forEach(row => {
+        if (row.label) {
+          context.fillStyle = 'rgba(244, 236, 216, 0.75)';
+          context.fillText(row.label, x, y);
+          x += labelWidth(row);
+        }
+        row.ids.forEach(id => {
+          context.globalAlpha = game.balls[id].state === 'table' ? 1 : 0.22;
+          context.drawImage(sprites.get(id), x, y - size / 2, size, size);
+          x += size + gap;
+        });
+        context.globalAlpha = 1;
+        x += size * 1.2 - gap;
+      });
+    }
+
+    return {
+      view,
+      toTable,
+      toScreen,
+
+      resize(nextWidth, nextHeight, nextRatio) {
+        width = nextWidth;
+        height = nextHeight;
+        ratio = nextRatio;
+        canvas.width = Math.max(1, Math.round(width * ratio));
+        canvas.height = Math.max(1, Math.round(height * ratio));
+        layout();
+        drawTableLayer();
+        buildSprites();
+      },
+
+      // ui: { aim, hint, kitchen, showTray }
+      draw(game, ui = {}, dt = 0) {
+        if (!width || !height) return;
+        clock += dt;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.drawImage(tableLayer, 0, 0);
+        if (ui.kitchen) drawKitchen(game);
+        drawBalls(game);
+        if (ui.hint) drawCueHint(game);
+        if (ui.aim) {
+          drawAim(game, ui.aim);
+          drawStick(game, ui.aim.angle, ui.aim.pull * 0.6);
+          drawForce(game, ui.aim);
+        } else if (game.cpu && game.cpu.stage === 'aim' && game.phase === 'aim') {
+          const t = Math.min(1, game.cpu.time / 0.9);
+          const draw = t < 0.75 ? Math.sin((t / 0.75) * Math.PI / 2) : 1 - (t - 0.75) / 0.25;
+          drawAim(game, { angle: game.cpu.angle, pull: 0, guides: false });
+          drawStick(game, game.cpu.angle, Math.max(0, draw) * game.cpu.power * core.PULL_MAX * 0.6);
+        }
+        if (ui.showTray) drawTray(game);
+      }
+    };
+  }
+
+  root.BillarRender = { createRenderer, BALL_COLORS };
+})(typeof self !== 'undefined' ? self : this);
+
+/**
+ * Billar: sonidos generados con Web Audio (sin archivos).
+ *
+ * - Choque de bolas: un «toc» breve y brillante, como el de las bolas de resina.
+ * - Banda: un golpe sordo y grave.
+ * - Tronera: un «clonc» de madera y la bola que rueda por dentro.
+ * - Taco: un golpe seco y suave.
+ * Todo pasa por un compresor y una reverberación corta de sala.
+ */
+(function (root) {
+  'use strict';
+
+  const MAX_VOICES = 14;
+  const HIT_GAP = 0.012;
+  const VOLUME = 0.85;
+
+  const level = (speed, full) => Math.min(1, Math.pow(Math.max(0, speed) / full, 0.75));
+
+  function createNoise(context, seconds) {
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * seconds), context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+
+  // Respuesta de una sala pequeña: ruido que se apaga en unos 0,4 s.
+  function createRoom(context) {
+    const length = Math.ceil(context.sampleRate * 0.45);
+    const buffer = context.createBuffer(2, length, context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = buffer.getChannelData(channel);
+      for (let i = 0; i < length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3.2);
+      }
+    }
+    return buffer;
+  }
+
+  function tone(context, output, { type = 'sine', from, to, start, duration, volume, attack = 0.002 }) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, start);
+    if (to && to !== from) oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(output);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+    return oscillator;
+  }
+
+  function burst(context, output, noise, { start, duration, volume, filter, frequency, q = 1 }) {
+    const source = context.createBufferSource();
+    const band = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noise;
+    band.type = filter;
+    band.frequency.value = frequency;
+    band.Q.value = q;
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    source.connect(band).connect(gain).connect(output);
+    source.start(start, Math.random() * 0.5);
+    source.stop(start + duration + 0.02);
+    return source;
+  }
+
+  // Programa cada sonido en cualquier contexto de audio (también sin conexión, para pruebas).
+  const SOUNDS = {
+    hit(context, output, noise, start, { speed }) {
+      const volume = 0.08 + level(speed, 3200) * 0.5;
+      const pitch = 1 + (Math.random() - 0.5) * 0.08;
+      burst(context, output, noise, { start, duration: 0.012, volume: volume * 0.7, filter: 'highpass', frequency: 2400 });
+      tone(context, output, { from: 2950 * pitch, start, duration: 0.05, volume });
+      return tone(context, output, { from: 4350 * pitch, start, duration: 0.032, volume: volume * 0.45 });
+    },
+
+    cushion(context, output, noise, start, { speed }) {
+      const volume = 0.06 + level(speed, 2600) * 0.4;
+      burst(context, output, noise, { start, duration: 0.05, volume: volume * 0.6, filter: 'lowpass', frequency: 420 });
+      return tone(context, output, { from: 120, to: 72, start, duration: 0.11, volume, attack: 0.004 });
+    },
+
+    pocket(context, output, noise, start, { speed }) {
+      const volume = 0.22 + level(speed, 2000) * 0.25;
+      tone(context, output, { type: 'triangle', from: 300, to: 220, start, duration: 0.16, volume: volume * 0.8, attack: 0.003 });
+      tone(context, output, { from: 155, to: 120, start, duration: 0.2, volume, attack: 0.004 });
+      burst(context, output, noise, { start, duration: 0.03, volume: volume * 0.4, filter: 'bandpass', frequency: 900, q: 2 });
+      // La bola rueda y choca un par de veces dentro de la tronera.
+      [0.09, 0.16, 0.21].forEach((delay, index) => {
+        const soft = volume * (0.38 - index * 0.1);
+        tone(context, output, { type: 'triangle', from: 260 - index * 18, to: 210, start: start + delay, duration: 0.07, volume: soft });
+      });
+      return tone(context, output, { from: 190, start: start + 0.21, duration: 0.09, volume: volume * 0.12 });
+    },
+
+    cue(context, output, noise, start, { power }) {
+      const volume = 0.06 + Math.min(1, power) * 0.3;
+      burst(context, output, noise, { start, duration: 0.02, volume: volume * 0.8, filter: 'bandpass', frequency: 1700, q: 1.4 });
+      return tone(context, output, { from: 820, to: 600, start, duration: 0.04, volume: volume * 0.6 });
+    }
+  };
+
+  function createAudio() {
+    const AudioContextClass = root.AudioContext || root.webkitAudioContext;
+    let context = null;
+    let output = null;
+    let noise = null;
+    let muted = false;
+    let lastHit = -1;
+    let voices = 0;
+
+    function buildOutput() {
+      output = context.createGain();
+      output.gain.value = muted ? 0 : VOLUME;
+      noise = createNoise(context, 1);
+
+      const compressor = context.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.ratio.value = 5;
+
+      const reverb = context.createConvolver();
+      const wet = context.createGain();
+      reverb.buffer = createRoom(context);
+      wet.gain.value = 0.14;
+
+      output.connect(compressor);
+      output.connect(reverb).connect(wet).connect(compressor);
+      compressor.connect(context.destination);
+    }
+
+    function play(name, options) {
+      if (muted || !context || context.state !== 'running') return;
+      if (voices >= MAX_VOICES) return;
+      let start = context.currentTime;
+      if (name === 'hit') {
+        // En el saque hay muchos choques a la vez: se escalonan un poco en lugar de sumarse.
+        start = Math.max(start, lastHit + HIT_GAP);
+        if (start - context.currentTime > 0.08) return;
+        lastHit = start;
+      }
+      voices++;
+      SOUNDS[name](context, output, noise, start, options).addEventListener('ended', () => {
+        voices--;
+      });
+    }
+
+    return {
+      available: Boolean(AudioContextClass),
+
+      // Los navegadores solo permiten sonido tras un gesto: se llama al pulsar «Jugar».
+      unlock() {
+        if (!AudioContextClass) return;
+        try {
+          if (!context) {
+            context = new AudioContextClass();
+            buildOutput();
+          }
+          if (context.state === 'suspended') context.resume().catch(() => {});
+        } catch (error) {
+          // Sin salida de audio: el juego sigue en silencio.
+          context = null;
+        }
+      },
+
+      setMuted(value) {
+        muted = value;
+        if (output) output.gain.setTargetAtTime(muted ? 0 : VOLUME, context.currentTime, 0.015);
+      },
+
+      hit: options => play('hit', options),
+      cushion: options => play('cushion', options),
+      pocket: options => play('pocket', options),
+      cue: options => play('cue', options)
+    };
+  }
+
+  root.BillarAudio = { createAudio, SOUNDS };
+})(typeof self !== 'undefined' ? self : this);
+
+/**
+ * Billar: bucle de juego, controles, paneles y pantalla completa.
+ * Lo usan la página del proyecto y la versión descargable.
+ */
+(function () {
+  'use strict';
+
+  const RECORD_KEY = 'billar-record';
+  const MUTED_KEY = 'billar-silencio';
+  const AIM_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+  const MOVE_KEYS = {
+    KeyW: [0, -1],
+    KeyS: [0, 1],
+    KeyA: [-1, 0],
+    KeyD: [1, 0]
+  };
+  const GROUP_NAMES = { lisas: 'Lisas', rayadas: 'Rayadas' };
+  const FOUL_TEXT = {
+    scratch: ['la blanca ha entrado', 'la blanca ha entrado'],
+    miss: ['no has tocado ninguna bola', 'no ha tocado ninguna bola'],
+    wrong: ['has tocado primero una bola que no era tuya', 'ha tocado primero una bola que no era suya']
+  };
+
+  function initBillar() {
+    const stage = document.getElementById('billar-game');
+    if (!stage || !window.BillarCore || !window.BillarRender || !window.BillarAudio) return;
+
+    const { STEP, TABLE, PULL_MAX, LEVELS, clamp, createGame } = window.BillarCore;
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+    const find = id => document.getElementById(id);
+
+    const canvas = find('billar-canvas');
+    const panel = find('billar-panel');
+    const panelTitle = find('billar-panel-title');
+    const panelText = find('billar-panel-text');
+    const panelStats = find('billar-panel-stats');
+    const options = find('billar-options');
+    const levelChoice = find('billar-levels');
+    const primaryButton = find('billar-primary');
+    const restartButton = find('billar-restart');
+    const menuButton = find('billar-menu');
+    const pauseButton = find('billar-pause');
+    const soundButton = find('billar-sound');
+    const fullscreenButton = find('billar-fullscreen');
+    const toast = find('billar-toast');
+    const hud = {
+      turnItem: find('billar-hud-turn'),
+      turn: find('billar-turn'),
+      shots: find('billar-shots'),
+      time: find('billar-time'),
+      leftItem: find('billar-hud-left'),
+      left: find('billar-left'),
+      youItem: find('billar-hud-you'),
+      you: find('billar-you'),
+      cpuItem: find('billar-hud-cpu'),
+      cpu: find('billar-cpu')
+    };
+
+    const renderer = window.BillarRender.createRenderer(canvas, {
+      reducedMotion: () => reducedMotionQuery.matches
+    });
+    const audio = window.BillarAudio.createAudio();
+
+    // Estados: menu, playing, paused, ended.
+    let state = 'menu';
+    let game = createGame({ demo: true });
+    let demoTimer = 0;
+    let endTimer = 0;
+    let accumulator = 0;
+    let lastFrame = 0;
+    let frameRequest = 0;
+    let maxRatio = 2;
+    let slowFrames = 0;
+    let stageVisible = true;
+    let lastFullscreenChange = -1000;
+    let toastTimer = 0;
+    let muted = readMuted();
+    let lastHud = '';
+
+    // Apuntado: con el puntero (arrastrando desde la blanca) o con el teclado.
+    const aim = { source: null, pointerId: null, x: 0, y: 0, angle: 0, power: 0.5 };
+    const placing = { pointerId: null };
+    const keys = new Set();
+
+    /* --- Textos --- */
+
+    function formatTime(seconds) {
+      const total = Math.floor(seconds);
+      return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+    }
+
+    function showToast(message, seconds) {
+      toast.textContent = message;
+      toast.classList.add('is-visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('is-visible'), seconds * 1000);
+    }
+
+    /* --- Sonido --- */
+
+    function readMuted() {
+      try {
+        return localStorage.getItem(MUTED_KEY) === '1';
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function applyMuted() {
+      const label = muted ? 'Activar sonido' : 'Silenciar';
+      stage.classList.toggle('is-muted', muted);
+      soundButton.setAttribute('aria-label', label);
+      soundButton.title = `${label} (M)`;
+      audio.setMuted(muted);
+    }
+
+    function toggleMuted() {
+      muted = !muted;
+      try {
+        localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
+      } catch (error) {
+        // Sin almacenamiento disponible: la preferencia solo dura esta visita.
+      }
+      applyMuted();
+    }
+
+    /* --- Récord y opciones --- */
+
+    function readRecord() {
+      let record = null;
+      try {
+        record = JSON.parse(localStorage.getItem(RECORD_KEY));
+      } catch (error) {
+        record = null;
+      }
+      record = record && typeof record === 'object' ? record : {};
+      record.cpu = record.cpu && typeof record.cpu === 'object' ? record.cpu : {};
+      return record;
+    }
+
+    function writeRecord(record) {
+      try {
+        localStorage.setItem(RECORD_KEY, JSON.stringify(record));
+      } catch (error) {
+        // Sin almacenamiento disponible: el récord no se guarda.
+      }
+    }
+
+    function getChoice() {
+      const mode = stage.querySelector('input[name="billar-mode"]:checked');
+      const level = stage.querySelector('input[name="billar-level"]:checked');
+      return {
+        mode: mode && mode.value === 'cpu' ? 'cpu' : 'solo',
+        level: level && LEVELS[level.value] ? level.value : 'normal'
+      };
+    }
+
+    function setChoice({ mode, level }) {
+      const modeInput = stage.querySelector(`input[name="billar-mode"][value="${mode === 'cpu' ? 'cpu' : 'solo'}"]`);
+      const levelInput = stage.querySelector(`input[name="billar-level"][value="${LEVELS[level] ? level : 'normal'}"]`);
+      if (modeInput) modeInput.checked = true;
+      if (levelInput) levelInput.checked = true;
+    }
+
+    function describeRecord(choice) {
+      const record = readRecord();
+      if (choice.mode === 'solo') {
+        return record.solo
+          ? `Tu récord: mesa limpia en ${record.solo.shots} tiros.`
+          : 'Intenta hacerlo con los menos tiros posibles.';
+      }
+      const score = record.cpu[choice.level];
+      const name = LEVELS[choice.level].name;
+      if (!score || !(score.won + score.lost)) return `Nivel ${name}: aún no has jugado.`;
+      const wins = score.won === 1 ? '1 victoria' : `${score.won} victorias`;
+      const losses = score.lost === 1 ? '1 derrota' : `${score.lost} derrotas`;
+      return `Nivel ${name}: ${wins} y ${losses}.`;
+    }
+
+    function updateMenuText() {
+      const choice = getChoice();
+      levelChoice.hidden = choice.mode !== 'cpu';
+      panelText.textContent = choice.mode === 'cpu'
+        ? `Bola 8 contra la CPU: lisas o rayadas y, al final, la negra. ${describeRecord(choice)}`
+        : `Mete todas las bolas y, al final, la negra. ${describeRecord(choice)}`;
+    }
+
+    // Guarda el resultado; devuelve true si es un récord nuevo (modo Solo).
+    function saveResult(won) {
+      const record = readRecord();
+      record.last = { mode: game.mode, level: game.level };
+      let isRecord = false;
+      if (game.mode === 'solo') {
+        const best = record.solo;
+        if (won && (!best || game.shots[0] < best.shots || (game.shots[0] === best.shots && game.endTime < best.time))) {
+          record.solo = { shots: game.shots[0], time: game.endTime };
+          isRecord = true;
+        }
+      } else {
+        const score = record.cpu[game.level] || { won: 0, lost: 0 };
+        if (won) score.won++;
+        else score.lost++;
+        record.cpu[game.level] = score;
+      }
+      writeRecord(record);
+      return isRecord;
+    }
+
+    /* --- Paneles --- */
+
+    function setState(next) {
+      state = next;
+      stage.dataset.state = next;
+      pauseButton.hidden = next !== 'playing';
+      if (next !== 'playing') cancelAim();
+    }
+
+    function showPanel({ title, text, primary, restart, menu, stats, choose }) {
+      panelTitle.textContent = title;
+      panelText.textContent = text;
+      primaryButton.textContent = primary;
+      restartButton.hidden = !restart;
+      menuButton.hidden = !menu;
+      options.hidden = !choose;
+      panelStats.replaceChildren();
+      (stats || []).forEach(([label, value]) => {
+        const item = document.createElement('div');
+        const term = document.createElement('dt');
+        const detail = document.createElement('dd');
+        term.textContent = label;
+        detail.textContent = value;
+        item.append(term, detail);
+        panelStats.append(item);
+      });
+      panelStats.hidden = !stats;
+      if (choose) updateMenuText();
+      panel.hidden = false;
+      primaryButton.focus({ preventScroll: true });
+    }
+
+    function hidePanel() {
+      panel.hidden = true;
+      canvas.focus({ preventScroll: true });
+    }
+
+    function showMenu() {
+      clearTimeout(endTimer);
+      startDemo();
+      setState('menu');
+      showPanel({ title: 'Billar', text: '', primary: 'Jugar', choose: true });
+      requestFrame();
+    }
+
+    function startDemo() {
+      clearTimeout(demoTimer);
+      game = createGame({ demo: true });
+      accumulator = 0;
+    }
+
+    function startGame() {
+      audio.unlock();
+      const choice = getChoice();
+      const record = readRecord();
+      record.last = choice;
+      writeRecord(record);
+      game = createGame(choice);
+      clearTimeout(endTimer);
+      clearTimeout(demoTimer);
+      endTimer = 0;
+      accumulator = 0;
+      keys.clear();
+      setState('playing');
+      hidePanel();
+      lastHud = '';
+      updateHud();
+      showToast(coarsePointerQuery.matches
+        ? 'Saca tú: toca la cabecera para colocar la blanca y arrastra desde ella hacia atrás'
+        : 'Saca tú: coloca la blanca en la cabecera y arrastra desde ella hacia atrás', 5);
+      requestFrame();
+    }
+
+    function pauseGame() {
+      if (state !== 'playing' || game.phase === 'over') return;
+      setState('paused');
+      keys.clear();
+      showPanel({
+        title: 'Pausa',
+        text: 'Pulsa Esc para seguir jugando.',
+        primary: 'Continuar',
+        restart: true,
+        menu: true
+      });
+    }
+
+    function resumeGame() {
+      audio.unlock();
+      setState('playing');
+      hidePanel();
+      requestFrame();
+    }
+
+    function finishGame() {
+      const won = game.winner === 0;
+      const isRecord = saveResult(won);
+      const reason = game.overReason;
+      let title;
+      let text;
+      if (game.mode === 'solo') {
+        title = won ? '¡Mesa limpia!' : 'La negra ha entrado antes de tiempo';
+        text = won
+          ? (isRecord ? '¡Nuevo récord!' : describeRecord({ mode: 'solo' }))
+          : (reason === 'black-foul' ? 'La negra entró con falta: hay que meterla la última y sin falta.' : 'La negra va la última. Inténtalo otra vez.');
+      } else {
+        const humanShot = game.shot && game.shot.player === 0;
+        title = won ? '¡Has ganado!' : 'Gana la CPU';
+        if (reason === 'black') text = won ? 'Has metido la negra.' : 'La CPU ha metido la negra.';
+        else text = humanShot ? 'Has metido la negra antes de tiempo.' : 'La CPU ha metido la negra antes de tiempo.';
+        text += ` ${describeRecord({ mode: 'cpu', level: game.level })}`;
+      }
+      const stats = game.mode === 'solo'
+        ? [['Tiros', String(game.shots[0])], ['Faltas', String(game.fouls[0])], ['Tiempo', formatTime(game.endTime)]]
+        : [['Tiros', String(game.shots[0])], ['Metidas', String(game.potted[0])], ['Faltas', String(game.fouls[0])], ['Tiempo', formatTime(game.endTime)]];
+      setState('ended');
+      toast.classList.remove('is-visible');
+      showPanel({ title, text, primary: 'Jugar otra vez', menu: true, stats });
+    }
+
+    function handlePrimary() {
+      if (state === 'paused') resumeGame();
+      else if (state !== 'playing') startGame();
+    }
+
+    /* --- Controles --- */
+
+    function canAim() {
+      return state === 'playing' && game.canAim();
+    }
+
+    function cancelAim() {
+      if (aim.pointerId !== null && canvas.hasPointerCapture && canvas.hasPointerCapture(aim.pointerId)) {
+        canvas.releasePointerCapture(aim.pointerId);
+      }
+      aim.source = null;
+      aim.pointerId = null;
+      placing.pointerId = null;
+    }
+
+    function tablePoint(event) {
+      const bounds = canvas.getBoundingClientRect();
+      return renderer.toTable(event.clientX - bounds.left, event.clientY - bounds.top);
+    }
+
+    function isOnCue(point) {
+      const cue = game.balls[0];
+      const reach = Math.max(TABLE.ballRadius * 1.7, 24 / renderer.view.scale);
+      return cue.state === 'table' && Math.hypot(point.x - cue.x, point.y - cue.y) <= reach;
+    }
+
+    // Vector de tiro: de donde está el puntero hacia la blanca.
+    function pointerAim() {
+      const cue = game.balls[0];
+      const dx = cue.x - aim.x;
+      const dy = cue.y - aim.y;
+      const distance = Math.hypot(dx, dy);
+      return { angle: Math.atan2(dy, dx), pull: Math.min(distance, PULL_MAX), distance };
+    }
+
+    function currentAim() {
+      if (aim.source === 'pointer') {
+        const { angle, pull, distance } = pointerAim();
+        return distance > 4 ? { angle, pull } : null;
+      }
+      if (aim.source === 'keys') return { angle: aim.angle, pull: aim.power * PULL_MAX };
+      return null;
+    }
+
+    function shoot(angle, power) {
+      if (game.shoot(angle, power)) cancelAim();
+    }
+
+    // Al empezar con el teclado, apunta a la bola propia más cercana.
+    function startKeyAim() {
+      if (aim.source === 'keys') return;
+      const cue = game.balls[0];
+      const targets = game.legalTargets(game.turn).map(id => game.balls[id]);
+      const nearest = targets.reduce((best, ball) => (!best || Math.hypot(ball.x - cue.x, ball.y - cue.y) < Math.hypot(best.x - cue.x, best.y - cue.y) ? ball : best), null);
+      aim.angle = nearest ? Math.atan2(nearest.y - cue.y, nearest.x - cue.x) : 0;
+      aim.power = 0.5;
+      aim.source = 'keys';
+    }
+
+    function updateKeys(dt) {
+      if (!canAim()) return;
+      const fine = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const turn = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+      const push = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+      if (aim.source === 'keys') {
+        aim.angle += turn * dt * (fine ? 0.12 : 1.1);
+        aim.power = clamp(aim.power + push * dt * 0.55, 0.02, 1);
+      }
+      if (game.ballInHand && aim.source === null) {
+        let x = 0;
+        let y = 0;
+        Object.entries(MOVE_KEYS).forEach(([code, [mx, my]]) => {
+          if (keys.has(code)) {
+            x += mx;
+            y += my;
+          }
+        });
+        if (x || y) {
+          // Las teclas mueven la blanca en la dirección de la pantalla, aunque la mesa esté girada.
+          const cue = game.balls[0];
+          const here = renderer.toScreen(cue.x, cue.y);
+          const speed = 320 * renderer.view.scale * dt;
+          const target = renderer.toTable(here.x + x * speed, here.y + y * speed);
+          game.placeCue(target.x, target.y);
+        }
+      }
+    }
+
+    function updateCursor(point) {
+      let cursor = 'default';
+      if (aim.source === 'pointer') cursor = 'grabbing';
+      else if (placing.pointerId !== null) cursor = 'move';
+      else if (canAim() && point) {
+        if (isOnCue(point)) cursor = 'grab';
+        else if (game.ballInHand && window.BillarCore.isInsideKitchen(point.x, point.y)) cursor = 'move';
+      }
+      if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    }
+
+    // Sigue el arrastre aunque el puntero salga del lienzo.
+    function capturePointer(pointerId) {
+      try {
+        canvas.setPointerCapture(pointerId);
+      } catch (error) {
+        // Puntero ya liberado: el arrastre sigue mientras esté dentro del lienzo.
+      }
+    }
+
+    function initControls() {
+      canvas.addEventListener('pointerdown', event => {
+        if (!canAim() || aim.source === 'pointer' || placing.pointerId !== null) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        const point = tablePoint(event);
+        if (isOnCue(point)) {
+          event.preventDefault();
+          aim.source = 'pointer';
+          aim.pointerId = event.pointerId;
+          aim.x = point.x;
+          aim.y = point.y;
+          capturePointer(event.pointerId);
+        } else if (game.ballInHand && point.x <= TABLE.headX + TABLE.ballRadius) {
+          event.preventDefault();
+          aim.source = null;
+          placing.pointerId = event.pointerId;
+          capturePointer(event.pointerId);
+          game.placeCue(point.x, point.y);
+        }
+        updateCursor(point);
+      });
+
+      canvas.addEventListener('pointermove', event => {
+        const point = tablePoint(event);
+        if (aim.source === 'pointer' && event.pointerId === aim.pointerId) {
+          aim.x = point.x;
+          aim.y = point.y;
+        } else if (event.pointerId === placing.pointerId) {
+          game.placeCue(point.x, point.y);
+        }
+        if (event.pointerType === 'mouse') updateCursor(point);
+      });
+
+      canvas.addEventListener('pointerup', event => {
+        if (aim.source === 'pointer' && event.pointerId === aim.pointerId) {
+          aim.x = tablePoint(event).x;
+          aim.y = tablePoint(event).y;
+          const { angle, pull } = pointerAim();
+          // Soltar casi encima de la blanca cancela el tiro.
+          if (pull >= PULL_MAX * 0.06) shoot(angle, pull / PULL_MAX);
+          else cancelAim();
+        } else if (event.pointerId === placing.pointerId) {
+          placing.pointerId = null;
+        }
+        updateCursor(tablePoint(event));
+      });
+
+      canvas.addEventListener('pointercancel', event => {
+        if (event.pointerId === aim.pointerId || event.pointerId === placing.pointerId) cancelAim();
+      });
+
+      // Clic derecho: cancela el tiro.
+      canvas.addEventListener('contextmenu', event => {
+        if (state !== 'playing') return;
+        event.preventDefault();
+        if (aim.source) cancelAim();
+      });
+
+      document.addEventListener('keydown', event => {
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event.key === 'F11' && document.fullscreenElement === stage) {
+          event.preventDefault();
+          document.exitFullscreen();
+          return;
+        }
+        if (event.key === 'Escape' && !event.repeat) {
+          // Si el navegador usa Esc para salir de pantalla completa, ya ha pausado.
+          if (performance.now() - lastFullscreenChange < 400) return;
+          if (state === 'playing') {
+            event.preventDefault();
+            if (aim.source) cancelAim();
+            else pauseGame();
+          } else if (state === 'paused') {
+            event.preventDefault();
+            resumeGame();
+          }
+          return;
+        }
+        if (event.code === 'KeyM' && !event.repeat && (state === 'playing' || state === 'paused')) {
+          toggleMuted();
+          return;
+        }
+        if (state !== 'playing') return;
+        if (AIM_KEYS.has(event.code)) {
+          event.preventDefault();
+          if (canAim() && aim.source !== 'pointer') startKeyAim();
+          keys.add(event.code);
+        } else if (MOVE_KEYS[event.code] || event.code.startsWith('Shift')) {
+          keys.add(event.code);
+        } else if ((event.code === 'Space' || event.code === 'Enter') && event.target === canvas) {
+          event.preventDefault();
+          if (!event.repeat && canAim() && aim.source === 'keys') shoot(aim.angle, aim.power);
+        }
+      });
+      document.addEventListener('keyup', event => keys.delete(event.code));
+
+      stage.querySelectorAll('input[name="billar-mode"], input[name="billar-level"]').forEach(input => {
+        input.addEventListener('change', updateMenuText);
+      });
+      primaryButton.addEventListener('click', handlePrimary);
+      restartButton.addEventListener('click', startGame);
+      menuButton.addEventListener('click', showMenu);
+      pauseButton.addEventListener('click', pauseGame);
+      soundButton.addEventListener('click', () => {
+        toggleMuted();
+        if (state === 'playing') canvas.focus({ preventScroll: true });
+      });
+    }
+
+    /* --- Pantalla completa --- */
+
+    function initFullscreen() {
+      if (!document.fullscreenEnabled || !stage.requestFullscreen) {
+        fullscreenButton.hidden = true;
+        return;
+      }
+
+      fullscreenButton.addEventListener('click', () => {
+        if (document.fullscreenElement === stage) {
+          document.exitFullscreen();
+          return;
+        }
+        stage.requestFullscreen().then(() => {
+          // Chrome y Edge: permite que Esc siga siendo la tecla de pausa.
+          if (navigator.keyboard && navigator.keyboard.lock) {
+            navigator.keyboard.lock(['Escape']).catch(() => {});
+          }
+        }).catch(() => showToast('El navegador no permite la pantalla completa.', 4));
+        if (state === 'playing') canvas.focus({ preventScroll: true });
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        lastFullscreenChange = performance.now();
+        const isFullscreen = document.fullscreenElement === stage;
+        const label = isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa';
+        stage.classList.toggle('is-fullscreen', isFullscreen);
+        fullscreenButton.setAttribute('aria-label', label);
+        fullscreenButton.title = label;
+        if (isFullscreen) {
+          showToast(coarsePointerQuery.matches
+            ? 'Toca de nuevo el botón para volver a pantalla normal'
+            : 'Pulsa F11 para volver a pantalla normal', 5);
+        } else {
+          toast.classList.remove('is-visible');
+          if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+          pauseGame();
+        }
+      });
+    }
+
+    /* --- HUD y avisos --- */
+
+    function groupText(player) {
+      const group = game.groups[player];
+      const left = game.remainingFor(player);
+      if (!group) return 'Mesa abierta';
+      return left ? `${GROUP_NAMES[group]} · ${left}` : 'A por la negra';
+    }
+
+    function updateHud() {
+      const solo = game.mode === 'solo';
+      const turnLabel = game.turn === 0 ? 'Tú' : 'CPU';
+      const values = [
+        solo ? '' : `${turnLabel}${game.shotsLeft > 1 ? ' ×2' : ''}`,
+        String(game.shots[0]),
+        formatTime(game.endTime || game.time),
+        solo ? String(game.remainingFor(0)) : '',
+        solo ? '' : groupText(0),
+        solo ? '' : groupText(1)
+      ];
+      const key = values.join('|') + solo;
+      if (key === lastHud) return;
+      lastHud = key;
+      hud.turnItem.hidden = solo;
+      hud.leftItem.hidden = !solo;
+      hud.youItem.hidden = solo;
+      hud.cpuItem.hidden = solo;
+      hud.turn.textContent = values[0];
+      hud.shots.textContent = values[1];
+      hud.time.textContent = values[2];
+      hud.left.textContent = values[3];
+      hud.you.textContent = values[4];
+      hud.cpu.textContent = values[5];
+      stage.classList.toggle('is-cpu-turn', !solo && game.turn === 1);
+    }
+
+    function describeFoul(event) {
+      const [human, cpu] = FOUL_TEXT[event.reason];
+      if (game.mode === 'solo') {
+        return `Falta: ${human}. +2 tiros${event.reason === 'scratch' ? '. Coloca la blanca en la cabecera' : ''}.`;
+      }
+      return event.player === 0
+        ? `Falta: ${human}. La CPU tiene bola en mano y 2 tiros.`
+        : `Falta de la CPU: ${cpu}. Tienes bola en mano y 2 tiros.`;
+    }
+
+    function handleEvents() {
+      const live = state === 'playing';
+      let message = null;
+      for (const event of game.events) {
+        if (!live) continue;
+        if (event.type === 'hit') audio.hit(event);
+        else if (event.type === 'cushion') audio.cushion(event);
+        else if (event.type === 'pocket') audio.pocket(event);
+        else if (event.type === 'shot') audio.cue(event);
+        else if (event.type === 'foul') message = describeFoul(event);
+        else if (event.type === 'respot') message = 'La negra ha entrado en el saque: vuelve a su sitio.';
+        else if (event.type === 'group') {
+          const own = game.groups[0];
+          message = `Juegas con las ${own}; la CPU, con las ${game.groups[1]}.`;
+        } else if (event.type === 'turn' && !message) {
+          if (event.again) message = event.player === 0 ? 'Te queda otro tiro.' : 'La CPU tiene otro tiro.';
+          else message = event.player === 0 ? 'Tu turno.' : 'Turno de la CPU.';
+        } else if (event.type === 'over') {
+          pauseButton.hidden = true;
+          endTimer = setTimeout(finishGame, 1300);
+        }
+      }
+      game.events.length = 0;
+      if (message) showToast(message, 3.2);
+    }
+
+    /* --- Bucle --- */
+
+    function needsFrames() {
+      if (state === 'playing') return true;
+      if (state === 'menu') return stageVisible && !reducedMotionQuery.matches;
+      return false;
+    }
+
+    function requestFrame() {
+      if (!frameRequest) {
+        lastFrame = 0;
+        frameRequest = requestAnimationFrame(frame);
+      }
+    }
+
+    function frame(now) {
+      frameRequest = 0;
+      const elapsed = lastFrame ? (now - lastFrame) / 1000 : STEP;
+      const dt = Math.min(elapsed, 0.08);
+      lastFrame = now;
+      if (state === 'playing' || state === 'menu') {
+        updateKeys(dt);
+        accumulator += dt;
+        while (accumulator >= STEP) {
+          game.step(STEP);
+          accumulator -= STEP;
+        }
+      }
+      handleEvents();
+      // La demostración del menú vuelve a empezar al terminar.
+      if (state === 'menu' && game.phase === 'over' && !demoTimer) {
+        demoTimer = setTimeout(() => {
+          demoTimer = 0;
+          if (state === 'menu') startDemo();
+        }, 2500);
+      }
+      const playing = state === 'playing';
+      renderer.draw(game, {
+        aim: playing ? currentAim() : null,
+        hint: playing && canAim() && !aim.source && game.balls[0].state === 'table',
+        kitchen: playing && game.phase === 'aim' && game.ballInHand && game.isHumanTurn(),
+        showTray: state !== 'menu'
+      }, dt);
+      if (playing) updateHud();
+      watchPerformance(elapsed);
+      if (needsFrames()) frameRequest = requestAnimationFrame(frame);
+    }
+
+    // Si el equipo no llega a la fluidez, se baja la resolución interna.
+    function watchPerformance(elapsed) {
+      if (state !== 'playing' || maxRatio === 1) return;
+      slowFrames = elapsed > 0.024 && elapsed < 0.2 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
+      if (slowFrames > 45) {
+        maxRatio = 1;
+        resize();
+      }
+    }
+
+    function resize() {
+      const width = stage.clientWidth;
+      const height = stage.clientHeight;
+      if (!width || !height) return;
+      renderer.resize(width, height, clamp(window.devicePixelRatio || 1, 1, maxRatio));
+      renderer.draw(game, { showTray: state !== 'menu' }, 0);
+    }
+
+    function initVisibility() {
+      new ResizeObserver(resize).observe(stage);
+      window.addEventListener('blur', pauseGame);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pauseGame();
+      });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(entries => {
+          const ratio = entries[entries.length - 1].intersectionRatio;
+          stageVisible = ratio > 0;
+          if (ratio < 0.2) pauseGame();
+          if (needsFrames()) requestFrame();
+        }, { threshold: [0, 0.2, 0.5] }).observe(stage);
+      }
+    }
+
+    initControls();
+    soundButton.hidden = !audio.available;
+    applyMuted();
+    initFullscreen();
+    resize();
+    initVisibility();
+
+    const last = readRecord().last;
+    if (last) setChoice(last);
+    setState('menu');
+    showPanel({ title: 'Billar', text: '', primary: 'Jugar', choose: true });
+    // En la carga, el foco no debe saltar al juego.
+    if (document.activeElement === primaryButton) primaryButton.blur();
+    requestFrame();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBillar);
+  } else {
+    initBillar();
+  }
+})();
+  </script>
+</body>
+
+</html>

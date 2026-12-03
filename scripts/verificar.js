@@ -370,6 +370,66 @@ check('Existe 404.html', fs.existsSync(path.join(rootDir, '404.html')) ? [] : ['
   check('assets/downloads/dots.html está al día con el juego', failures);
 })();
 
+// 14. Versión descargable de Billar al día
+(function checkBillarDownload() {
+  const failures = [];
+  try {
+    const { generarDescargable, outputFile } = require('./empaquetar-billar.js');
+    if (!fs.existsSync(outputFile) || read(outputFile).replace(/\r\n/g, '\n') !== generarDescargable()) {
+      failures.push(`${rel(outputFile)} no coincide con las fuentes. Ejecuta: npm run empaquetar:billar`);
+    }
+  } catch (error) {
+    failures.push(`No se pudo comprobar la versión descargable de Billar: ${error.message}`);
+  }
+  check('assets/downloads/billar.html está al día con el juego', failures);
+})();
+
+// 15. Física de Billar: dos partidas de la CPU contra sí misma, sin errores y reproducibles
+(function checkBillarSimulation() {
+  const failures = [];
+  try {
+    const core = require(path.join(rootDir, 'assets', 'js', 'billar', 'billar-core.js'));
+    const { TABLE, STEP, POCKETS } = core;
+    const R = TABLE.ballRadius;
+    // Una bola parada está en la zona de juego o asomada a la boca de una tronera.
+    const isOnTable = ball => (ball.x >= R - 1 && ball.x <= TABLE.width - R + 1 && ball.y >= R - 1 && ball.y <= TABLE.height - R + 1)
+      || POCKETS.some(pocket => Math.hypot(ball.x - pocket.x, ball.y - pocket.y) < pocket.r + 2 * R);
+    const play = seed => {
+      const game = core.createGame({ mode: 'cpu', level: 'facil', seed });
+      game.players[0] = 'cpu';
+      const log = [];
+      while (game.phase !== 'over' && game.time < 1800) {
+        const moving = game.phase === 'moving';
+        game.step(STEP);
+        game.events.forEach(event => {
+          if (event.type !== 'hit' && event.type !== 'cushion') log.push(`${event.type}:${event.id ?? event.reason ?? event.player}`);
+        });
+        game.events.length = 0;
+        if (moving && game.phase !== 'moving') {
+          const onTable = game.balls.filter(ball => ball.state === 'table');
+          for (const ball of game.balls) {
+            if (![ball.x, ball.y, ball.vx, ball.vy].every(Number.isFinite)) throw new Error(`bola ${ball.id} con valores no numéricos`);
+          }
+          for (const ball of onTable) {
+            if (!isOnTable(ball)) throw new Error(`bola ${ball.id} fuera de la mesa (${ball.x.toFixed(0)}, ${ball.y.toFixed(0)})`);
+          }
+          onTable.forEach((a, i) => onTable.slice(i + 1).forEach(b => {
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 2 * R - 1) throw new Error(`bolas ${a.id} y ${b.id} solapadas`);
+          }));
+        }
+      }
+      if (game.phase !== 'over') throw new Error(`la partida con semilla ${seed} no termina`);
+      return log.join(' ');
+    };
+    for (const seed of [3, 11]) {
+      if (play(seed) !== play(seed)) failures.push(`La partida con semilla ${seed} no es reproducible`);
+    }
+  } catch (error) {
+    failures.push(`Simulación de Billar: ${error.message}`);
+  }
+  check('Billar: la física no deja bolas solapadas ni fuera de la mesa y las partidas terminan', failures);
+})();
+
 // Informe
 let failed = 0;
 for (const { name, failures } of results) {

@@ -22,11 +22,11 @@
   </script>
 
   <link rel="canonical" href="https://dsalado97.github.io/PortfolioWeb/portfolio-details-billar.html">
-  <title>DSR - Detalles Billar</title>
-  <meta name="description" content="Billar: juego de billar para Android con físicas realistas, control táctil de fuerza y dirección. Desarrollado con Java en Android Studio.">
-  <meta name="keywords" content="Billar, billar Android, juego móvil, Java, Android Studio, físicas, colisiones, Daniel Salado">
+  <title>DSR - Jugar al Billar</title>
+  <meta name="description" content="Billar: juego de bola 8 para jugar en el navegador, en solitario o contra la CPU, con físicas realistas. Versión actualizada de mi juego para Android.">
+  <meta name="keywords" content="Billar, bola 8, juego web, jugar en el navegador, JavaScript, canvas, físicas, colisiones, Android, Java, Daniel Salado">
   <meta property="og:title" content="Billar — Portafolio Daniel Salado">
-  <meta property="og:description" content="Juego de billar con físicas realistas para Android. Control táctil de fuerza y dirección. Desarrollado con Java.">
+  <meta property="og:description" content="Juega en el navegador: arrastra desde la bola blanca para tirar, mete tus bolas y acaba con la negra. Solo o contra la CPU. Hecho con HTML, CSS y JavaScript.">
   <meta property="og:type" content="article">
   <meta property="og:locale" content="es_ES">
   <meta property="og:url" content="https://dsalado97.github.io/PortfolioWeb/portfolio-details-billar.html">
@@ -57,12 +57,16 @@
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "CreativeWork",
+  "@type": "VideoGame",
   "name": "Billar",
-  "description": "Billar: juego de billar para Android con físicas realistas, control táctil de fuerza y dirección. Desarrollado con Java en Android Studio.",
+  "description": "Billar: juego de bola 8 para jugar en el navegador, en solitario o contra la CPU, con físicas realistas. Versión actualizada de mi juego para Android.",
   "url": "https://dsalado97.github.io/PortfolioWeb/portfolio-details-billar.html",
   "image": "https://dsalado97.github.io/PortfolioWeb/assets/img/projects/billar.jpg",
   "inLanguage": "es",
+  "gamePlatform": "Navegador web",
+  "applicationCategory": "Game",
+  "operatingSystem": "Cualquiera con un navegador moderno",
+  "playMode": "SinglePlayer",
   "author": {
     "@type": "Person",
     "name": "Daniel Salado Romero",
@@ -105,63 +109,163 @@
         <nav class="breadcrumbs" aria-label="Ruta de navegación">
           <ol>
             <li><a href="index.html">Inicio</a></li>
-            <li class="current" aria-current="page">Detalles Billar</li>
+            <li class="current" aria-current="page">Billar</li>
           </ol>
         </nav>
-        <h1>Más sobre la aplicación Billar</h1>
+        <h1>Billar</h1>
       </div>
     </div><!-- End Page Title -->
 
+    <!-- Juego: el bloque billar:start/billar:end se copia en la versión descargable (npm run empaquetar:billar) -->
+    <section id="billar-section" class="billar-section section" aria-label="Juego Billar">
+      <div class="container">
+        <!-- billar:start -->
+        <div id="billar-game" class="billar-game" data-state="menu">
+          <canvas id="billar-canvas" class="billar-canvas" tabindex="0" role="img"
+            aria-label="Mesa de billar. Pulsa en la bola blanca y arrastra hacia atrás para tirar, o usa las flechas y la barra espaciadora.">
+            Tu navegador no puede mostrar el juego.
+          </canvas>
+
+          <dl class="billar-hud">
+            <div id="billar-hud-turn"><dt>Turno</dt><dd id="billar-turn">Tú</dd></div>
+            <div><dt>Tiros</dt><dd id="billar-shots">0</dd></div>
+            <div><dt>Tiempo</dt><dd id="billar-time">0:00</dd></div>
+            <div id="billar-hud-left"><dt>Quedan</dt><dd id="billar-left">14</dd></div>
+            <div id="billar-hud-you"><dt>Tú</dt><dd id="billar-you">Mesa abierta</dd></div>
+            <div id="billar-hud-cpu"><dt>CPU</dt><dd id="billar-cpu">Mesa abierta</dd></div>
+          </dl>
+
+          <div class="billar-buttons">
+            <button type="button" id="billar-pause" class="billar-icon-button" aria-label="Pausar" title="Pausar (Esc)" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+            </button>
+            <button type="button" id="billar-sound" class="billar-icon-button" aria-label="Silenciar" title="Silenciar (M)">
+              <svg class="billar-icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.2a8.2 8.2 0 0 1 0 11.6"/></svg>
+              <svg class="billar-icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <button type="button" id="billar-fullscreen" class="billar-icon-button" aria-label="Pantalla completa" title="Pantalla completa">
+              <svg class="billar-icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              <svg class="billar-icon-compress" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+            </button>
+          </div>
+
+          <div id="billar-toast" class="billar-toast" role="status" aria-live="polite"></div>
+
+          <div id="billar-panel" class="billar-panel" role="dialog" aria-labelledby="billar-panel-title" aria-describedby="billar-panel-text">
+            <div class="billar-panel-box">
+              <p id="billar-panel-title" class="billar-panel-title">Billar</p>
+              <p id="billar-panel-text" class="billar-panel-text">Mete todas las bolas y, al final, la negra.</p>
+              <dl id="billar-panel-stats" class="billar-panel-stats" hidden></dl>
+              <div id="billar-options" class="billar-options">
+                <fieldset class="billar-choice">
+                  <legend>Modo</legend>
+                  <label><input type="radio" name="billar-mode" value="solo" checked><span>Solo</span></label>
+                  <label><input type="radio" name="billar-mode" value="cpu"><span>Contra la CPU</span></label>
+                </fieldset>
+                <fieldset id="billar-levels" class="billar-choice" hidden>
+                  <legend>Dificultad</legend>
+                  <label><input type="radio" name="billar-level" value="facil"><span>Fácil</span></label>
+                  <label><input type="radio" name="billar-level" value="normal" checked><span>Normal</span></label>
+                  <label><input type="radio" name="billar-level" value="dificil"><span>Difícil</span></label>
+                </fieldset>
+              </div>
+              <div class="billar-panel-actions">
+                <button type="button" id="billar-primary" class="billar-button">Jugar</button>
+                <button type="button" id="billar-restart" class="billar-button billar-button-secondary" hidden>Reiniciar</button>
+                <button type="button" id="billar-menu" class="billar-button billar-button-secondary" hidden>Cambiar modo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- billar:end -->
+
+        <div class="billar-footer d-flex flex-wrap align-items-center gap-3 mt-3">
+          <a class="btn-download" href="assets/downloads/billar.html" download="billar.html"><i class="bi bi-download" aria-hidden="true"></i> Descargar para jugar sin conexión</a>
+          <p class="mb-0">Pulsa en la blanca y arrastra hacia atrás para tirar. También con <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> y <kbd>Espacio</kbd>. <kbd>Esc</kbd> para pausar o reiniciar, <kbd>M</kbd> para el sonido.</p>
+        </div>
+      </div>
+    </section><!-- /Juego -->
+
     <!-- Portfolio Details Section -->
-    <section id="portfolio-details" class="portfolio-details section">
+    <section id="portfolio-details" class="portfolio-details section pt-0">
 
-      <div class="container" data-aos="fade-up">
+      <div class="container">
 
-        <div class="row justify-content-between gy-4 mt-4">
+        <div class="row justify-content-between gy-4">
 
-          <div class="col-lg-8" data-aos="fade-up">
+          <div class="col-lg-8">
             <div class="portfolio-description">
-              <h2>Introducción</h2>
+              <h2>Una versión actualizada de Billar</h2>
               <p>
-                El jugador puede golpear la bola blanca del billar como si se tratará del billar de mesa.
+                Billar fue un juego para Android que hice en su día con Java para practicar físicas y colisiones. La versión que puedes jugar aquí es una actualización de aquel proyecto: la he rehecho desde cero con HTML, CSS y JavaScript para que se juegue directamente en el navegador.
               </p>
               <p>
-                Es un juego simple para hacer uso de físicas y colisiones.
-              </p>
-              <p>
-                Su apariencia recuerda a cualquier mesa de billar, con sus colores caracteristicos.
+                Conserva lo esencial del original: se tira pulsando en la bola blanca y arrastrando hacia atrás, la línea blanca marca la fuerza y la roja la dirección, y el objetivo es meter todas las bolas y, al final, la negra.
               </p>
 
-              <h2>Mecánicas de juego</h2>
+              <h2>Cómo se juega</h2>
               <p>
-                La bola se golpea pulsando en ella y dirigiendo el dedo hacia atras, para controlar hacia donde se dirige la bola y con que fuerza la golpeamos. La linea blanca simboliza la fuerza con la que será golpeada y la roja hacia donde se dirigirá la bola.
+                Pulsa en la bola blanca y arrastra hacia atrás, como si tiraras del taco: cuanto más lejos, más fuerte. Al soltar, la blanca sale en la dirección de la línea roja. Siempre hay sitio para tirar con toda la fuerza, y si sueltas encima de la blanca el tiro se cancela.
+              </p>
+              <ul>
+                <li><strong>Solo:</strong> mete las 14 bolas y después la negra con los menos tiros posibles. Cada falta suma 2 tiros.</li>
+                <li><strong>Contra la CPU:</strong> bola 8 con lisas y rayadas, en tres niveles. La primera bola que metas después del saque decide tu grupo.</li>
+                <li><strong>Faltas:</strong> meter la blanca, no tocar ninguna bola o tocar primero una que no es tuya. El rival coloca la blanca en la cabecera y tira 2 veces.</li>
+                <li><strong>La negra:</strong> va la última. Si entra antes de tiempo, o con falta, pierdes la partida.</li>
+              </ul>
+              <ul>
+                <li><strong>Ratón o pantalla táctil:</strong> arrastra desde la blanca. Con bola en mano, toca o arrastra en la cabecera para colocarla.</li>
+                <li><strong>Teclado:</strong> <kbd>←</kbd> <kbd>→</kbd> giran el taco (con <kbd>Mayús</kbd>, más fino), <kbd>↑</kbd> <kbd>↓</kbd> cambian la fuerza y <kbd>Espacio</kbd> tira. Con bola en mano, WASD mueve la blanca.</li>
+                <li><strong>Esc:</strong> cancela el tiro o pausa, para continuar o reiniciar.</li>
+                <li><strong>M:</strong> activa o quita el sonido.</li>
+              </ul>
+
+              <h2>Qué hay de nuevo</h2>
+              <ul>
+                <li><strong>Una mesa de verdad.</strong> Medidas de una mesa de 7 pies, 15 bolas numeradas en triángulo, troneras con mandíbulas y bandas que absorben parte del golpe.</li>
+                <li><strong>Físicas más realistas.</strong> La blanca primero desliza y luego rueda, así que tras un choque de frente sigue un poco hacia delante. La simulación usa un paso fijo y nunca deja que una bola atraviese a otra.</li>
+                <li><strong>Ayuda para apuntar.</strong> Además de las líneas del original, una bola fantasma marca dónde chocará la blanca y hacia dónde saldrán las dos bolas.</li>
+                <li><strong>Un rival.</strong> La CPU busca el mejor tiro, simula el resultado antes de tirar y, en Difícil, piensa también dónde dejará la blanca.</li>
+                <li><strong>Sonido.</strong> El choque de las bolas, las bandas, el taco y la bola que cae en la tronera, generados al momento con Web Audio.</li>
+                <li><strong>Récords.</strong> Los menos tiros en Solo y tus victorias contra la CPU se guardan en el navegador.</li>
+              </ul>
+
+              <h2>Descárgalo</h2>
+              <p>
+                La nueva versión es un único archivo HTML. Descárgalo y ábrelo con doble clic: se juega en cualquier navegador moderno, sin instalar nada y sin conexión.
               </p>
 
+              <h2>La versión original</h2>
               <p>
-                El objetivo es el mismo que en el billar. Meter todas las bolas y al final meter la bola negra.
+                El primer Billar se jugaba en horizontal en el móvil, con la bola blanca, cinco bolas de colores y la negra. Todas chocaban entre sí y con las bandas, caían en cualquiera de las seis troneras y, si entraba la blanca, volvía a aparecer en su sitio para seguir jugando.
               </p>
-
-              <h2>Sobre la programación</h2>
               <p>
-                Todas las bolas pueden desaparecer en los agujeros negros, con la diferencia de que si introducimos la bola blanca vuelve a aparecer para seguir golpeando las demas.
-              </p>
-
-              <p>
-                Todas las bolas colisionan entre sí y con las paredes de la mesa.
-              </p>
-
-              <h2>Acceso al juego</h2>
-              <p>
-                Pueden ver el código en el enlace al repositorio de Github.
+                El código sigue en GitHub.
               </p>
             </div>
           </div>
 
-          <div class="col-lg-3" data-aos="fade-up" data-aos-delay="100">
+          <div class="col-lg-3">
             <div class="portfolio-info">
-              <h3>Información del proyecto</h3>
+              <h3>Versión web</h3>
               <ul>
-                <li><strong>Categoría</strong>Multiplataforma</li>
+                <li><strong>Categoría</strong>Juegos</li>
+                <li><strong>Plataforma</strong>Navegador</li>
+                <li><strong>Modos</strong>Solo y contra la CPU</li>
+                <li><strong>Tecnologías</strong>
+                  <div class="container">
+                    <img class="img-icon" src="assets/img/icons/html-icon.webp" alt="HTML" title="HTML" width="100" height="100">
+                    <img class="img-icon" src="assets/img/icons/css-icon.webp" alt="CSS" title="CSS" width="71" height="100">
+                    <img class="img-icon" src="assets/img/icons/js-icon.webp" alt="JavaScript" title="JavaScript" width="100" height="100">
+                  </div>
+                </li>
+                <li><strong>Descargar</strong> <a href="assets/downloads/billar.html" download="billar.html">billar.html</a></li>
+              </ul>
+            </div>
+            <div class="portfolio-info mt-4">
+              <h3>Versión original</h3>
+              <ul>
+                <li><strong>Plataforma</strong>Android</li>
                 <li><strong>IDE</strong>Android Studio</li>
                 <li><strong>Tecnologías</strong>
                   <div class="container">
@@ -171,14 +275,6 @@
                 </li>
                 <li><strong>Repositorio</strong> <a href="https://github.com/DSalado97/RepositorioBillar" target="_blank" rel="noopener noreferrer">GitHub</a></li>
               </ul>
-            </div>
-            <div class="project-media">
-              <video class="project-video" autoplay muted loop playsinline preload="metadata"
-                poster="assets/img/projects/billar-poster.webp" width="530" height="1000"
-                aria-label="Vídeo de demostración de Billar, sin sonido">
-                <source src="assets/img/projects/billar.webm" type="video/webm">
-                <source src="assets/img/projects/billar.mp4" type="video/mp4">
-              </video>
             </div>
           </div>
 
@@ -205,6 +301,12 @@
 
   <!-- Vendor JS Files -->
   <script src="assets/vendor/aos/aos.js" defer></script>
+
+  <!-- Juego -->
+  <script src="assets/js/billar/billar-core.js" defer></script>
+  <script src="assets/js/billar/billar-render.js" defer></script>
+  <script src="assets/js/billar/billar-audio.js" defer></script>
+  <script src="assets/js/billar/billar-game.js" defer></script>
 
   <!-- Main JS File -->
   <script src="assets/js/main.js" defer></script>

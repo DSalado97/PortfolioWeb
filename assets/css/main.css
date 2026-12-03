@@ -1368,20 +1368,392 @@ section,
 
 /* === FIN JUEGO DOTS === */
 
-.dots-section {
+.dots-section,
+.billar-section {
   padding: 24px 0 36px;
 }
 
-.dots-footer .btn-download {
+.dots-footer .btn-download,
+.billar-footer .btn-download {
   padding: 10px 24px;
   border-radius: 50px;
   background-color: var(--accent-color);
   color: var(--contrast-color);
 }
 
-.dots-footer .btn-download:hover {
+.dots-footer .btn-download:hover,
+.billar-footer .btn-download:hover {
   background-color: color-mix(in srgb, var(--accent-color), transparent 20%);
 }
+
+/* === JUEGO BILLAR === */
+/* De aquí a «FIN JUEGO BILLAR» se copia en la versión descargable (npm run empaquetar:billar). */
+
+.billar-game {
+  --billar-ink: #f4ecd8;
+  --billar-ink-soft: #c9c0a8;
+  --billar-glass: rgba(14, 24, 19, 0.72);
+  --billar-paper: rgba(18, 30, 24, 0.95);
+  --billar-line: rgba(244, 236, 216, 0.18);
+  --billar-accent: #e2b65a;
+  --billar-accent-dark: #1d1608;
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 62vh, 720px);
+  height: clamp(320px, 62svh, 720px);
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: #13201a;
+  color: var(--billar-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.billar-game:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+}
+
+.billar-game [hidden] {
+  display: none !important;
+}
+
+.billar-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Solo se captura el gesto mientras se juega: en el menú la página se desplaza normal. */
+.billar-game[data-state="playing"] .billar-canvas {
+  touch-action: none;
+}
+
+.billar-hud {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  max-width: calc(100% - 190px);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background-color: var(--billar-glass);
+  font-size: 13px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.billar-game[data-state="menu"] .billar-hud,
+.billar-game[data-state="ended"] .billar-hud {
+  display: none;
+}
+
+.billar-hud dt {
+  font-weight: 400;
+  color: var(--billar-ink-soft);
+}
+
+.billar-hud dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.billar-game.is-cpu-turn #billar-hud-cpu dd,
+.billar-game:not(.is-cpu-turn) #billar-hud-you dd {
+  color: var(--billar-accent);
+}
+
+.billar-buttons {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+}
+
+.billar-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--billar-glass);
+  color: var(--billar-ink);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.billar-icon-button:hover {
+  background-color: rgba(40, 60, 48, 0.95);
+}
+
+.billar-icon-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.billar-game .billar-icon-compress,
+.billar-game .billar-icon-muted,
+.billar-game.is-fullscreen .billar-icon-expand,
+.billar-game.is-muted .billar-icon-sound {
+  display: none;
+}
+
+.billar-game.is-fullscreen .billar-icon-compress,
+.billar-game.is-muted .billar-icon-muted {
+  display: block;
+}
+
+.billar-toast {
+  position: absolute;
+  z-index: 4;
+  bottom: 18px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 20px;
+  border-radius: 12px;
+  background-color: rgba(8, 14, 11, 0.9);
+  color: var(--billar-ink);
+  font-size: 16px;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 10px);
+  transition: opacity 0.3s, transform 0.3s, visibility 0s linear 0.3s;
+  pointer-events: none;
+}
+
+.billar-toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+
+.billar-panel {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(10, 18, 14, 0.42);
+}
+
+.billar-panel-box {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 26px 28px 28px;
+  border: 1px solid var(--billar-line);
+  border-radius: 24px;
+  background-color: var(--billar-paper);
+  text-align: center;
+}
+
+.billar-panel-title {
+  margin: 0 0 8px;
+  font-family: var(--heading-font, sans-serif);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.billar-panel-text {
+  margin: 0 0 18px;
+  color: var(--billar-ink-soft);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.billar-options {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.billar-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.billar-choice legend {
+  float: none;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--billar-ink-soft);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.billar-choice label {
+  position: relative;
+  cursor: pointer;
+}
+
+.billar-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.billar-choice span {
+  display: block;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 2px solid var(--billar-line);
+  border-radius: 50px;
+  font-weight: 700;
+  line-height: 20px;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.billar-choice label:hover span {
+  border-color: var(--billar-accent);
+}
+
+.billar-choice input:checked + span {
+  border-color: var(--billar-accent);
+  background-color: var(--billar-accent);
+  color: var(--billar-accent-dark);
+}
+
+.billar-choice input:focus-visible + span {
+  outline: 3px solid var(--billar-ink);
+  outline-offset: 3px;
+}
+
+.billar-panel-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  margin: 0 0 22px;
+}
+
+.billar-panel-stats dt {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--billar-ink-soft);
+}
+
+.billar-panel-stats dd {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.billar-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.billar-button {
+  min-height: 46px;
+  padding: 10px 28px;
+  border: 2px solid var(--billar-accent);
+  border-radius: 50px;
+  background-color: var(--billar-accent);
+  color: var(--billar-accent-dark);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.billar-button:hover {
+  background-color: #f0ca78;
+}
+
+.billar-button-secondary {
+  background-color: transparent;
+  color: var(--billar-accent);
+}
+
+.billar-button-secondary:hover {
+  background-color: rgba(226, 182, 90, 0.14);
+}
+
+.billar-game button:focus-visible {
+  outline: 3px solid var(--billar-ink);
+  outline-offset: 3px;
+}
+
+/* El lienzo recibe el foco al jugar; el marco va por dentro para que no se recorte. */
+.billar-game .billar-canvas:focus-visible {
+  outline: 2px solid rgba(244, 236, 216, 0.4);
+  outline-offset: -2px;
+}
+
+@media (max-width: 575px) {
+  .billar-hud {
+    gap: 2px 12px;
+    max-width: calc(100% - 84px);
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .billar-hud dd {
+    font-size: 14px;
+  }
+
+  /* En pantallas estrechas los grupos se ven en la bandeja de bolas bajo la mesa. */
+  #billar-hud-you,
+  #billar-hud-cpu {
+    display: none;
+  }
+
+  .billar-buttons {
+    flex-direction: column;
+  }
+
+  .billar-toast {
+    font-size: 14px;
+  }
+
+  .billar-panel-box {
+    padding: 20px 18px 22px;
+  }
+
+  .billar-panel-title {
+    font-size: 26px;
+  }
+
+  .billar-panel-stats {
+    gap: 10px 18px;
+  }
+}
+
+/* === FIN JUEGO BILLAR === */
 
 /*--------------------------------------------------------------
 # Accesibilidad: enlace para saltar al contenido y foco visible

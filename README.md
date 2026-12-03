@@ -27,12 +27,13 @@ portfolio-web/
 ├── assets/
 │   ├── css/main.css                    # Estilos principales
 │   ├── data/portfolio.json             # Snapshot del contenido (sin datos privados)
-│   ├── downloads/dots.html             # Dots en un solo archivo (generado, no editar)
+│   ├── downloads/                      # Dots y Billar en un solo archivo cada uno (generados, no editar)
 │   ├── js/
 │   │   ├── main.js                     # Interactividad (menú, tema, filtros, acordeones, hero)
 │   │   ├── portfolio-render.js         # Generadores de HTML (navegador y Node)
 │   │   ├── portfolio-data.js           # Carga el snapshot y actualiza la portada si cambió
-│   │   └── dots/                       # Juego Dots: simulación, dibujo, sonido y controles
+│   │   ├── dots/                       # Juego Dots: simulación, dibujo, sonido y controles
+│   │   └── billar/                     # Juego Billar: física y CPU, dibujo, sonido y controles
 │   ├── img/                            # Imágenes WebP/JPG, iconos y og-image
 │   │   └── projects/                   # Miniaturas, vídeos WebM/MP4 y pósters
 │   └── vendor/                         # Librerías de terceros (no modificar)
@@ -41,6 +42,7 @@ portfolio-web/
 │   ├── sincronizar-html.js             # snapshot → bloques estáticos de index.html
 │   ├── completar-mongo.js              # Añade a MongoDB lo publicado que le falte (ensayo por defecto)
 │   ├── empaquetar-dots.js              # Genera assets/downloads/dots.html
+│   ├── empaquetar-billar.js            # Genera assets/downloads/billar.html
 │   └── verificar.js                    # Comprobaciones automáticas
 └── .gitignore
 ```
@@ -66,6 +68,7 @@ El orden de experiencia, formación y habilidades lo marca el campo `orden` (1 =
 | `npm run sincronizar` | Regenera el HTML estático desde el snapshot |
 | `npm run verificar` | Comprobaciones automáticas (pesos, alt, rutas, privacidad, SEO, sintaxis…). Sale con código 1 si algo falla |
 | `npm run empaquetar:dots` | Regenera la versión descargable de Dots. Hazlo tras cambiar el juego (JS, estilos o marcado) |
+| `npm run empaquetar:billar` | Regenera la versión descargable de Billar. Hazlo tras cambiar el juego (JS, estilos o marcado) |
 | `npm run completar:mongo` | Ensayo: qué contenido publicado falta en MongoDB local (`-- --aplicar` para añadirlo) |
 
 ## Servidor local opcional

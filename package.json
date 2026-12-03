@@ -13,6 +13,7 @@
     "snapshot": "node scripts/exportar-snapshot.js && node scripts/sincronizar-html.js",
     "sincronizar": "node scripts/sincronizar-html.js",
     "empaquetar:dots": "node scripts/empaquetar-dots.js",
+    "empaquetar:billar": "node scripts/empaquetar-billar.js",
     "verificar": "node scripts/verificar.js",
     "completar:mongo": "node scripts/completar-mongo.js"
   },
