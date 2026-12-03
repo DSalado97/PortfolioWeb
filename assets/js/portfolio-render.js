@@ -59,6 +59,16 @@
     return `portfolio-details-${DETAIL_FILE_ALIASES[slug] || slug}.html`;
   }
 
+  // Vídeo corto que se reproduce al pasar el ratón por la tarjeta (opcional).
+  function renderCardVideo(video) {
+    if (!video || (!video.webm && !video.mp4)) return '';
+    const sources = [
+      video.webm ? `<source src="${escapeHtml(video.webm)}" type="video/webm">` : '',
+      video.mp4 ? `<source src="${escapeHtml(video.mp4)}" type="video/mp4">` : ''
+    ].join('');
+    return `<video class="portfolio-video" muted loop playsinline preload="none" disablepictureinpicture tabindex="-1">${sources}</video>`;
+  }
+
   function renderProjectCards(projects) {
     return (projects || []).map(project => {
       const isWeb = String(project.categoria || '').toLowerCase() === 'web';
@@ -71,16 +81,21 @@
       const webp = project.imagen && /\.webp$/i.test(project.imagen)
         ? `<source srcset="${escapeHtml(project.imagen)}" type="image/webp">`
         : '';
+      const detailFile = escapeHtml(getDetailFile(project));
       return [
         `<div class="col-lg-4 col-md-6 portfolio-item isotope-item ${filterClass}">`,
+        // Toda la imagen lleva a la ficha; el enlace accesible sigue siendo el del icono.
+        `<a href="${detailFile}" class="portfolio-media" tabindex="-1" aria-hidden="true">`,
         `<picture>${webp}<img src="${escapeHtml(fallback)}" class="img-fluid" alt="${escapeHtml(`Captura del proyecto ${name}`)}"${dimensions} loading="lazy" decoding="async"></picture>`,
+        renderCardVideo(project.video_tarjeta),
+        '</a>',
         '<div class="portfolio-info">',
         `<h4>${escapeHtml(name)}</h4>`,
         `<p>${escapeHtml(project.descripcion_corta)}</p>`,
-        `<a href="${escapeHtml(getDetailFile(project))}" title="Más detalles" aria-label="${escapeHtml(`Más detalles sobre ${name}`)}" class="details-link"><i class="bi bi-info-circle" aria-hidden="true"></i></a>`,
+        `<a href="${detailFile}" title="Más detalles" aria-label="${escapeHtml(`Más detalles sobre ${name}`)}" class="details-link"><i class="bi bi-info-circle" aria-hidden="true"></i></a>`,
         '</div>',
         '</div>'
-      ].join('\n');
+      ].filter(Boolean).join('\n');
     }).join('\n');
   }
 

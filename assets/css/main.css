@@ -737,8 +737,32 @@ section,
   overflow: hidden;
 }
 
+/* Toda la tarjeta lleva a la ficha del proyecto */
+.portfolio .portfolio-item .portfolio-media {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+/* Vídeo de la tarjeta: aparece sobre la imagen solo mientras se reproduce */
+.portfolio .portfolio-item .portfolio-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.portfolio .portfolio-item .portfolio-video.is-playing {
+  opacity: 1;
+}
+
 .portfolio .portfolio-item .portfolio-info {
   opacity: 0;
+  pointer-events: none;
   position: absolute;
   left: 12px;
   right: 12px;
@@ -764,6 +788,7 @@ section,
 
 .portfolio .portfolio-item .portfolio-info .preview-link,
 .portfolio .portfolio-item .portfolio-info .details-link {
+  pointer-events: auto;
   position: absolute;
   right: 50px;
   font-size: 24px;

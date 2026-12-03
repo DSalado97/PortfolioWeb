@@ -200,6 +200,51 @@
   }
 
   /**
+   * Vídeo de las tarjetas del portfolio: se reproduce al pasar el ratón o al enfocar la tarjeta.
+   * Se usa delegación porque las tarjetas pueden volver a pintarse desde el snapshot.
+   */
+  function initCardVideos() {
+    const container = document.querySelector('.portfolio');
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+    if (!container) return;
+
+    const getVideo = target => {
+      const item = target instanceof Element ? target.closest('.portfolio-item') : null;
+      return item ? item.querySelector('.portfolio-video') : null;
+    };
+
+    const playVideo = video => {
+      if (!video || reducedMotionQuery.matches || !canHover.matches) return;
+      video.play().then(() => video.classList.add('is-playing')).catch(() => {});
+    };
+
+    const stopVideo = video => {
+      if (!video) return;
+      video.classList.remove('is-playing');
+      video.pause();
+      // Se rebobina tras el fundido para no ver el salto.
+      setTimeout(() => {
+        if (video.paused) video.currentTime = 0;
+      }, 350);
+    };
+
+    const handleEnter = event => {
+      const video = getVideo(event.target);
+      if (video && !(event.relatedTarget instanceof Node && video.closest('.portfolio-item').contains(event.relatedTarget))) playVideo(video);
+    };
+
+    const handleLeave = event => {
+      const video = getVideo(event.target);
+      if (video && !(event.relatedTarget instanceof Node && video.closest('.portfolio-item').contains(event.relatedTarget))) stopVideo(video);
+    };
+
+    container.addEventListener('mouseover', handleEnter);
+    container.addEventListener('mouseout', handleLeave);
+    container.addEventListener('focusin', handleEnter);
+    container.addEventListener('focusout', handleLeave);
+  }
+
+  /**
    * Scroll a la sección indicada en la URL al cargar
    */
   function initHashScroll() {
@@ -580,6 +625,7 @@
   initTheme();
   initAccordions();
   initProjectVideos();
+  initCardVideos();
   initHashScroll();
   initScrollspy();
   initPortfolioFilters();
