@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-03T12:02:11.850Z",
+  "generado": "2026-12-03T15:48:55.045Z",
   "perfil": {
     "nombre": "Daniel Salado Romero",
     "titulo": "Analista de Ciberseguridad Junior - Desarrollador Full Stack",
@@ -154,6 +154,10 @@
         "webm": "assets/img/projects/rpg.webm",
         "mp4": "assets/img/projects/rpg.mp4",
         "poster": "assets/img/projects/rpg-poster.webp"
+      },
+      "video_tarjeta": {
+        "webm": "assets/img/projects/rpg-tarjeta.webm",
+        "mp4": "assets/img/projects/rpg-tarjeta.mp4"
       }
     },
     {
