@@ -14,6 +14,7 @@
     "sincronizar": "node scripts/sincronizar-html.js",
     "empaquetar:dots": "node scripts/empaquetar-dots.js",
     "empaquetar:billar": "node scripts/empaquetar-billar.js",
+    "empaquetar:rpg": "node scripts/empaquetar-rpg.js",
     "verificar": "node scripts/verificar.js",
     "completar:mongo": "node scripts/completar-mongo.js"
   },

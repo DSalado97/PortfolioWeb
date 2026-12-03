@@ -430,6 +430,79 @@ check('Existe 404.html', fs.existsSync(path.join(rootDir, '404.html')) ? [] : ['
   check('Billar: la física no deja bolas solapadas ni fuera de la mesa y las partidas terminan', failures);
 })();
 
+// 16. Versión descargable del RPG al día
+(function checkRpgDownload() {
+  const failures = [];
+  try {
+    const { generarDescargable, outputFile } = require('./empaquetar-rpg.js');
+    if (!fs.existsSync(outputFile) || read(outputFile).replace(/\r\n/g, '\n') !== generarDescargable()) {
+      failures.push(`${rel(outputFile)} no coincide con las fuentes. Ejecuta: npm run empaquetar:rpg`);
+    }
+  } catch (error) {
+    failures.push(`No se pudo comprobar la versión descargable del RPG: ${error.message}`);
+  }
+  check('assets/downloads/rpg.html está al día con el juego', failures);
+})();
+
+// 17. RPG: partidas automáticas sin errores, con invariantes, guardado exacto y reproducibles
+(function checkRpgSimulation() {
+  const failures = [];
+  try {
+    const core = require(path.join(rootDir, 'assets', 'js', 'rpg', 'rpg-core.js'));
+    const { OBJETOS, RANURAS, ESTADISTICAS } = core.datos;
+    const clases = Object.keys(core.datos.CLASES);
+    const esNatural = n => Number.isInteger(n) && n >= 0;
+    const revisar = (p, paso) => {
+      const donde = `paso ${paso}`;
+      const vidaMax = core.vidaMaxima(p);
+      if (!esNatural(p.vida) || p.vida > vidaMax) throw new Error(`${donde}: vida ${p.vida} fuera de 0..${vidaMax}`);
+      if (!esNatural(p.energia) || p.energia > core.ENERGIA_MAX) throw new Error(`${donde}: energía ${p.energia} fuera de rango`);
+      if (!esNatural(p.carne) || !esNatural(p.oro)) throw new Error(`${donde}: carne u oro no válidos (${p.carne}, ${p.oro})`);
+      for (const [id, cantidad] of Object.entries(p.inventario)) {
+        if (!OBJETOS[id] || !Number.isInteger(cantidad) || cantidad < 1) throw new Error(`${donde}: inventario no válido (${id}: ${cantidad})`);
+      }
+      for (const ranura of RANURAS) {
+        const id = p.equipo[ranura];
+        if (id && (!p.inventario[id] || OBJETOS[id].tipo !== ranura)) throw new Error(`${donde}: equipo no válido en ${ranura} (${id})`);
+      }
+      const suma = ESTADISTICAS.reduce((total, est) => {
+        const e = p.est[est.id];
+        if (!Number.isInteger(e.v) || e.v < 1 || !(e.prog >= 0)) throw new Error(`${donde}: ${est.id} no válida`);
+        return total + e.v;
+      }, 0);
+      if (core.nivel(p) !== suma) throw new Error(`${donde}: el nivel no es la suma de las estadísticas`);
+    };
+    const jugar = (seed, recargar) => {
+      let partida = core.nuevaPartida({ seed, clase: clases[seed % clases.length], ahora: 0 });
+      const bot = core.crearBot(seed, 0.7);
+      const reloj = { ahora: 0 };
+      const log = [];
+      for (let paso = 0; paso < 800; paso++) {
+        const [accion, resultado] = core.pasoBot(partida, bot, reloj);
+        if (resultado && resultado.ok === false) throw new Error(`semilla ${seed}, paso ${paso}: «${accion}» falla (${resultado.motivo})`);
+        log.push(`${accion}:${partida.eventos.map(evento => evento.tipo).join('.')}`);
+        partida.eventos.length = 0;
+        revisar(partida, paso);
+        if (recargar && paso % 25 === 0) {
+          const texto = core.serializar(partida);
+          const cargada = core.cargar(texto);
+          if (!cargada || core.serializar(cargada) !== texto) throw new Error(`semilla ${seed}, paso ${paso}: la partida cambia al guardarla y cargarla`);
+          partida = cargada;
+        }
+      }
+      return log.join(' ');
+    };
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const a = jugar(seed, false);
+      if (a !== jugar(seed, true)) failures.push(`La partida con semilla ${seed} no es reproducible (o cambia al guardarla y cargarla)`);
+    }
+    if (core.cargar('{"version":999}') !== null || core.cargar('no es JSON') !== null) failures.push('Una partida guardada con formato desconocido no se rechaza');
+  } catch (error) {
+    failures.push(`Simulación del RPG: ${error.message}`);
+  }
+  check('RPG: partidas automáticas sin errores, con estado válido, guardado exacto y reproducibles', failures);
+})();
+
 // Informe
 let failed = 0;
 for (const { name, failures } of results) {

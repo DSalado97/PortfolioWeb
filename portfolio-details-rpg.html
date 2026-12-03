@@ -22,11 +22,11 @@
   </script>
 
   <link rel="canonical" href="https://dsalado97.github.io/PortfolioWeb/portfolio-details-rpg.html">
-  <title>DSR - Detalles RPG</title>
-  <meta name="description" content="RPG de exploración, combate y gestión de equipo desarrollado con Ionic Framework y TypeScript como trabajo fin de grado. Sistema de progresión por estadísticas.">
-  <meta name="keywords" content="RPG, Ionic, TypeScript, juego móvil, exploración, combate, trabajo fin de grado, Daniel Salado">
+  <title>DSR - Jugar al RPG</title>
+  <meta name="description" content="RPG para jugar en el navegador: entrena tus estadísticas con minijuegos, explora un mapa con niebla, combate con dados y completa misiones. Versión actualizada de mi trabajo de fin de grado.">
+  <meta name="keywords" content="RPG, juego de rol, juego web, jugar en el navegador, JavaScript, canvas, minijuegos, dados, trabajo de fin de grado, Ionic, TypeScript, Daniel Salado">
   <meta property="og:title" content="RPG — Portafolio Daniel Salado">
-  <meta property="og:description" content="Juego RPG de exploración y combate con progresión por estadísticas, desarrollado con Ionic y TypeScript.">
+  <meta property="og:description" content="Juega en el navegador: sube cada estadística con su propio minijuego, explora, caza, combate con dados y vence a los jefes. Versión actualizada de mi TFG.">
   <meta property="og:type" content="article">
   <meta property="og:locale" content="es_ES">
   <meta property="og:url" content="https://dsalado97.github.io/PortfolioWeb/portfolio-details-rpg.html">
@@ -57,12 +57,17 @@
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "CreativeWork",
+  "@type": "VideoGame",
   "name": "RPG",
-  "description": "RPG de exploración, combate y gestión de equipo desarrollado con Ionic Framework y TypeScript como trabajo fin de grado. Sistema de progresión por estadísticas.",
+  "description": "RPG para jugar en el navegador: entrena tus estadísticas con minijuegos, explora un mapa con niebla, combate con dados y completa misiones. Versión actualizada de mi trabajo de fin de grado.",
   "url": "https://dsalado97.github.io/PortfolioWeb/portfolio-details-rpg.html",
   "image": "https://dsalado97.github.io/PortfolioWeb/assets/img/projects/rpg.jpg",
   "inLanguage": "es",
+  "gamePlatform": "Navegador web",
+  "applicationCategory": "Game",
+  "operatingSystem": "Cualquiera con un navegador moderno",
+  "playMode": "SinglePlayer",
+  "genre": "Rol",
   "author": {
     "@type": "Person",
     "name": "Daniel Salado Romero",
@@ -105,102 +110,164 @@
         <nav class="breadcrumbs" aria-label="Ruta de navegación">
           <ol>
             <li><a href="index.html">Inicio</a></li>
-            <li class="current" aria-current="page">Detalles RPG</li>
+            <li class="current" aria-current="page">RPG</li>
           </ol>
         </nav>
-        <h1>Más sobre la aplicación RPG</h1>
+        <h1>RPG</h1>
       </div>
     </div><!-- End Page Title -->
 
+    <!-- Juego: el bloque rpg:start/rpg:end se copia en la versión descargable (npm run empaquetar:rpg) -->
+    <section id="rpg-section" class="rpg-section section" aria-label="Juego RPG">
+      <div class="container">
+        <!-- rpg:start -->
+        <div id="rpg-game" class="rpg-game" data-state="menu" data-vista="mapa">
+          <div class="rpg-layout">
+            <div class="rpg-view">
+              <canvas id="rpg-canvas" class="rpg-canvas" tabindex="0" role="img"
+                aria-label="Mapa del mundo. Muévete con las flechas o WASD, o pulsa en una casilla.">
+                Tu navegador no puede mostrar el juego.
+              </canvas>
+
+              <div id="rpg-overlay" class="rpg-overlay" hidden></div>
+
+              <dl id="rpg-hud" class="rpg-hud">
+                <div class="rpg-hud-bar rpg-hud-vida"><dt>Vida</dt><dd><span id="rpg-vida">15/15</span><span class="rpg-meter"><span id="rpg-vida-bar"></span></span></dd></div>
+                <div class="rpg-hud-bar rpg-hud-energia"><dt>Energía</dt><dd><span id="rpg-energia">100</span><span class="rpg-meter"><span id="rpg-energia-bar"></span></span></dd></div>
+                <div><dt>Nivel</dt><dd id="rpg-nivel">8</dd></div>
+                <div><dt>Carne</dt><dd id="rpg-carne">10</dd></div>
+                <div><dt>Oro</dt><dd id="rpg-oro">15</dd></div>
+                <div><dt>Día</dt><dd id="rpg-dia">1 · 08:00</dd></div>
+              </dl>
+
+              <div class="rpg-buttons">
+                <button type="button" id="rpg-pause" class="rpg-icon-button" aria-label="Menú" title="Menú (Esc)" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+                </button>
+                <button type="button" id="rpg-sound" class="rpg-icon-button" aria-label="Silenciar" title="Silenciar (M)">
+                  <svg class="rpg-icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.2a8.2 8.2 0 0 1 0 11.6"/></svg>
+                  <svg class="rpg-icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>
+                </button>
+                <button type="button" id="rpg-fullscreen" class="rpg-icon-button" aria-label="Pantalla completa" title="Pantalla completa">
+                  <svg class="rpg-icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                  <svg class="rpg-icon-compress" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+                </button>
+              </div>
+
+              <div id="rpg-toast" class="rpg-toast" role="status" aria-live="polite"></div>
+            </div>
+
+            <div id="rpg-side" class="rpg-side">
+              <div class="rpg-tabs" role="tablist" aria-label="Paneles del personaje">
+                <button type="button" role="tab" id="rpg-tab-personaje" class="rpg-tab" aria-controls="rpg-panel-personaje" aria-selected="false" tabindex="-1">Personaje</button>
+                <button type="button" role="tab" id="rpg-tab-mapa" class="rpg-tab" aria-controls="rpg-panel-mapa" aria-selected="true">Mapa</button>
+                <button type="button" role="tab" id="rpg-tab-inventario" class="rpg-tab" aria-controls="rpg-panel-inventario" aria-selected="false" tabindex="-1">Inventario</button>
+              </div>
+              <div id="rpg-panel-personaje" class="rpg-tabpanel" role="tabpanel" aria-labelledby="rpg-tab-personaje" hidden></div>
+              <div id="rpg-panel-mapa" class="rpg-tabpanel" role="tabpanel" aria-labelledby="rpg-tab-mapa"></div>
+              <div id="rpg-panel-inventario" class="rpg-tabpanel" role="tabpanel" aria-labelledby="rpg-tab-inventario" hidden></div>
+              <section id="rpg-escena" class="rpg-escena" aria-labelledby="rpg-escena-titulo" hidden></section>
+            </div>
+          </div>
+
+          <div id="rpg-panel" class="rpg-panel" role="dialog" aria-modal="true" aria-labelledby="rpg-panel-title">
+            <div class="rpg-panel-box">
+              <p id="rpg-panel-title" class="rpg-panel-title">RPG</p>
+              <div id="rpg-panel-body" class="rpg-panel-body">
+                <p>Entrena, explora y vence a los jefes de la comarca.</p>
+              </div>
+              <div id="rpg-panel-actions" class="rpg-panel-actions"></div>
+            </div>
+          </div>
+        </div>
+        <!-- rpg:end -->
+
+        <div class="rpg-footer d-flex flex-wrap align-items-center gap-3 mt-3">
+          <a class="btn-download" href="assets/downloads/rpg.html" download="rpg.html"><i class="bi bi-download" aria-hidden="true"></i> Descargar para jugar sin conexión</a>
+          <p class="mb-0">Muévete con <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> o WASD (o pulsando en el mapa), <kbd>C</kbd> caza, <kbd>R</kbd> descansa y <kbd>E</kbd> entra. <kbd>Esc</kbd> abre el menú y <kbd>M</kbd> quita el sonido.</p>
+        </div>
+      </div>
+    </section><!-- /Juego -->
+
     <!-- Portfolio Details Section -->
-    <section id="portfolio-details" class="portfolio-details section">
+    <section id="portfolio-details" class="portfolio-details section pt-0">
 
-      <div class="container" data-aos="fade-up">
+      <div class="container">
 
-        <div class="row justify-content-between gy-4 mt-4">
+        <div class="row justify-content-between gy-4">
 
-          <div class="col-lg-8" data-aos="fade-up">
+          <div class="col-lg-8">
             <div class="portfolio-description">
-              <h2>Introducción</h2>
+              <h2>Una versión actualizada de mi TFG</h2>
               <p>
-                Este juego RPG fue mi trabajo de final de grado. Combina elementos de exploración, combate y gestión de
-                equipo.
+                Este RPG fue mi trabajo de fin de grado: una aplicación multiplataforma hecha con Ionic y TypeScript. La versión que puedes jugar aquí es una actualización de aquel proyecto, rehecha desde cero con HTML, CSS y JavaScript para que se juegue directamente en el navegador.
               </p>
               <p>
-                El progreso del personaje depende del entrenamiento individual de las estadísticas, en lugar de acumular
-                puntos de experiencia tradicionales.
-              </p>
-              <p>
-                El jugador puede explorar un mundo amplio, enfrentarse a enemigos, interactuar con personajes en pueblos
-                y resolver eventos con diferentes resultados basados en las estadísticas elegidas.
+                Conserva la idea original: no hay puntos de experiencia, el nivel es la suma de tus estadísticas y solo subes entrenándolas una a una. La Constitución da vida, moverse cuesta carne, los combates se deciden con dados y en los pueblos se habla, se compra y se consigue información. Lo que en el original quedó a medias por mi nivel de programación de entonces, aquí está terminado.
               </p>
 
-              <h2>Mecánicas de juego</h2>
-              <h4>Progresión del personaje</h4>
+              <h2>Cómo se juega</h2>
+              <p>
+                Crea tu personaje eligiendo una clase: todas empiezan con 1 en cada estadística y 3 en la suya, así que empiezas en nivel 8. A partir de ahí, tú decides qué entrenar, a dónde ir y cuándo enfrentarte a los jefes.
+              </p>
               <ul>
-                <li>El nivel del personaje es la suma de sus estadísticas.</li>
-                <li>Entrenar estadísticas requiere tiempo real, reflejando un progreso gradual y realista.</li>
-                <li>La vida aumenta con la estadística de Constitución y puede recuperarse descansando.</li>
+                <li><strong>Entrenar:</strong> cada estadística tiene su minijuego (Leñador, Dianas, Carrera de fondo, Runas, Meditación y Charla en la taberna). Cuanto mejor lo hagas, más subes; cuanto más alta sea la estadística, más difícil es el minijuego y más puntos hacen falta.</li>
+                <li><strong>Energía y descanso:</strong> entrenar y cazar gastan energía. Descansando recuperas vida y energía en tiempo real, incluso con la página cerrada.</li>
+                <li><strong>Explorar:</strong> cada paso gasta carne, que se consigue cazando. La niebla se despeja a tu paso y las tarjetas de colores te avisan de lo cerca que estás de pueblos, jefes y eventos. Cuanto más te alejas de Castanal, más peligroso es.</li>
+                <li><strong>Combatir:</strong> ataca, huye o usa objetos. Acertar es Destreza + 1d6 contra Destreza + 1d6; el daño, Fuerza + 1d6 menos la defensa que da la Constitución.</li>
+                <li><strong>Pueblos y eventos:</strong> habla con sus vecinos para descubrir lugares y conseguir misiones, compra y vende, y supera los eventos con tiradas de estadística.</li>
               </ul>
-              <h4>Exploración del mapa</h4>
               <ul>
-                <li>El jugador se mueve por un mapa consumiendo piezas de carne, que también pueden obtenerse cazando.
-                </li>
-                <li>Existen encuentros aleatorios que pueden llevar a combates o eventos únicos.</li>
-                <li>Las coordenadas y colores indican la cercanía a pueblos, jefes o eventos, facilitando la navegación.
-                </li>
-              </ul>
-              <h4>Combate</h4>
-              <ul>
-                <li>El sistema de combate utiliza tiradas de dados internas basadas en las estadísticas del jugador y
-                  del enemigo.</li>
-                <li>Es posible atacar, huir o usar objetos del inventario durante el combate.</li>
-                <li>Los jefes ofrecen desafíos mayores y recompensas especiales.</li>
-              </ul>
-              <h4>Interacción con el entorno</h4>
-              <ul>
-                <li>En los pueblos, el jugador puede hablar con ciudadanos, obtener información, comprar y vender
-                  objetos.</li>
-                <li>Los eventos ofrecen opciones basadas en las estadísticas, requiriendo tiradas para superar desafíos.
-                </li>
-              </ul>
-              <h4>Gestión del inventario</h4>
-              <ul>
-                <li>Los objetos consumibles regeneran vida, mientras que los de combate infligen daño al enemigo.</li>
-                <li>El equipo puede mejorar las estadísticas del personaje, pero solo se puede usar un objeto por
-                  categoría.</li>
+                <li><strong>Ratón o pantalla táctil:</strong> pulsa en una casilla para ir hasta ella y usa los botones del panel.</li>
+                <li><strong>Teclado:</strong> <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> o WASD para moverte, <kbd>C</kbd> cazar, <kbd>R</kbd> descansar, <kbd>E</kbd> entrar y <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> para cambiar de panel. En combate, <kbd>A</kbd> ataca, <kbd>H</kbd> huye y <kbd>B</kbd> abre la bolsa.</li>
+                <li><strong>Esc:</strong> abre el menú y pausa los minijuegos.</li>
+                <li><strong>M:</strong> activa o quita el sonido.</li>
               </ul>
 
-              <h2>Sobre la programación</h2>
+              <h2>Qué hay de nuevo</h2>
+              <ul>
+                <li><strong>Entrenamiento con minijuegos.</strong> En lugar de esperar a que acabe un contador, cada estadística se entrena con su propia prueba. Incluso una sesión floja suma un poco, así que nunca te estancas.</li>
+                <li><strong>Un mapa de verdad.</strong> Un mundo de 25 × 25 casillas con prados, caminos, bosques, colinas y lagos, niebla de guerra, día y noche, y las coordenadas y colores de cercanía del original.</li>
+                <li><strong>Más contenido.</strong> Tres pueblos, tres jefes (el último con su final), eventos fijos y de camino, cinco misiones y trece logros. Ahora se pueden conseguir todos los objetos del original.</li>
+                <li><strong>Todas las estadísticas sirven.</strong> La Inteligencia te deja ver las probabilidades y ayuda a huir, la Piedad acelera el descanso y mejora las curas, y el Carisma abre conversaciones y baja los precios.</li>
+                <li><strong>Errores corregidos.</strong> Los jefes ya no se pueden repetir ni bloquean el juego, los eventos terminan y dan recompensa, la huida tiene una fórmula sin saltos y no se pueden comprar ni vender cantidades imposibles.</li>
+                <li><strong>Tu partida se guarda sola</strong> en el navegador, con sonido generado con Web Audio y controles de teclado, ratón y táctil.</li>
+              </ul>
+
+              <h2>Descárgalo</h2>
               <p>
-                Cuanto mayor nivel tiene la estadística, mayor es el tiempo necesario para poder subirla de nivel.
+                La nueva versión es un único archivo HTML. Descárgalo y ábrelo con doble clic: se juega en cualquier navegador moderno, sin instalar nada y sin conexión.
               </p>
 
+              <h2>La versión original</h2>
               <p>
-                Se utiliza un sistema probabilístico para generar eventos al moverse por el mapa, manteniendo la
-                experiencia fresca e impredecible.
+                El RPG original funcionaba en móvil, con cuenta de usuario y la partida guardada en la nube. Tenía tres pestañas (Personaje, Mapa e Inventario), un entrenamiento por tiempo en el que cada punto tardaba más que el anterior, un mapa sin límites que se recorría con una cruceta y tarjetas de colores que avisaban de la cercanía de pueblos, jefes y eventos.
               </p>
-
               <p>
-                El filtro del inventario permite gestionar consumibles, armas y armaduras de forma eficiente, asegurando
-                que cada objeto tenga un propósito claro.
-              </p>
-
-              <p>
-                El sistema de combate está basado en tiradas de dados con fórmulas matemáticas para calcular daño,
-                probabilidades de huida y otros efectos.
-              </p>
-
-              <h2>Acceso al juego</h2>
-              <p>
-                Pueden ver el código en el enlace al repositorio de Github.
+                El código sigue en GitHub.
               </p>
             </div>
           </div>
 
-          <div class="col-lg-3" data-aos="fade-up" data-aos-delay="100">
+          <div class="col-lg-3">
             <div class="portfolio-info">
-              <h3>Información del proyecto</h3>
+              <h3>Versión web</h3>
+              <ul>
+                <li><strong>Categoría</strong>Juegos</li>
+                <li><strong>Plataforma</strong>Navegador</li>
+                <li><strong>Género</strong>Rol y exploración</li>
+                <li><strong>Tecnologías</strong>
+                  <div class="container">
+                    <img class="img-icon" src="assets/img/icons/html-icon.webp" alt="HTML" title="HTML" width="100" height="100">
+                    <img class="img-icon" src="assets/img/icons/css-icon.webp" alt="CSS" title="CSS" width="71" height="100">
+                    <img class="img-icon" src="assets/img/icons/js-icon.webp" alt="JavaScript" title="JavaScript" width="100" height="100">
+                  </div>
+                </li>
+                <li><strong>Descargar</strong> <a href="assets/downloads/rpg.html" download="rpg.html">rpg.html</a></li>
+              </ul>
+            </div>
+            <div class="portfolio-info mt-4">
+              <h3>Versión original</h3>
               <ul>
                 <li><strong>Categoría</strong>Multiplataforma</li>
                 <li><strong>Editor</strong>Visual Studio Code</li>
@@ -212,14 +279,6 @@
                 </li>
                 <li><strong>Repositorio</strong> <a href="https://github.com/DSalado97/RepositorioRPG" target="_blank" rel="noopener noreferrer">GitHub</a></li>
               </ul>
-            </div>
-            <div class="project-media">
-              <video class="project-video" autoplay muted loop playsinline preload="metadata"
-                poster="assets/img/projects/rpg-poster.webp" width="530" height="1000"
-                aria-label="Vídeo de demostración de RPG, sin sonido">
-                <source src="assets/img/projects/rpg.webm" type="video/webm">
-                <source src="assets/img/projects/rpg.mp4" type="video/mp4">
-              </video>
             </div>
           </div>
 
@@ -246,6 +305,13 @@
 
   <!-- Vendor JS Files -->
   <script src="assets/vendor/aos/aos.js" defer></script>
+
+  <!-- Juego -->
+  <script src="assets/js/rpg/rpg-datos.js" defer></script>
+  <script src="assets/js/rpg/rpg-core.js" defer></script>
+  <script src="assets/js/rpg/rpg-render.js" defer></script>
+  <script src="assets/js/rpg/rpg-audio.js" defer></script>
+  <script src="assets/js/rpg/rpg-game.js" defer></script>
 
   <!-- Main JS File -->
   <script src="assets/js/main.js" defer></script>
